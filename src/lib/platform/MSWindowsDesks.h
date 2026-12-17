@@ -207,7 +207,7 @@ private:
   void saveRelativeRestorePosition(Desk *desk) const;
   bool restoreRelativeCursorPosition(Desk *desk) const;
   void deskEnter(Desk *desk);
-  void deskLeave(Desk *desk, HKL keyLayout);
+  void deskLeave(Desk *desk, HKL keyLayout, bool parkCursor);
   void deskThread(const void *vdesk);
 
   // desk switch checking and handling
