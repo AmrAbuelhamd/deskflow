@@ -60,7 +60,7 @@
 #define DESKFLOW_MSG_SWITCH DESKFLOW_HOOK_LAST_MSG + 1
 // <unused>; <unused>
 #define DESKFLOW_MSG_ENTER DESKFLOW_HOOK_LAST_MSG + 2
-// <unused>; <unused>
+// keyboard layout; 1 to park the cursor in the center, 0 to leave it where it is
 #define DESKFLOW_MSG_LEAVE DESKFLOW_HOOK_LAST_MSG + 3
 // wParam = flags, HIBYTE(lParam) = virtual key, LOBYTE(lParam) = scan code
 #define DESKFLOW_MSG_FAKE_KEY DESKFLOW_HOOK_LAST_MSG + 4
@@ -175,7 +175,8 @@ void MSWindowsDesks::enter()
 
 void MSWindowsDesks::leave(HKL keyLayout)
 {
-  sendMessage(DESKFLOW_MSG_LEAVE, (WPARAM)keyLayout, 0);
+  // the cursor really is leaving, so park it
+  sendMessage(DESKFLOW_MSG_LEAVE, (WPARAM)keyLayout, 1);
 }
 
 void MSWindowsDesks::resetOptions()
@@ -559,7 +560,7 @@ void MSWindowsDesks::deskEnter(Desk *desk)
   desk->m_foregroundWindow = nullptr;
 }
 
-void MSWindowsDesks::deskLeave(Desk *desk, HKL keyLayout)
+void MSWindowsDesks::deskLeave(Desk *desk, HKL keyLayout, bool parkCursor)
 {
   if (!m_isPrimary && m_relativeMouseMoves) {
     saveRelativeRestorePosition(desk);
@@ -622,6 +623,20 @@ void MSWindowsDesks::deskLeave(Desk *desk, HKL keyLayout)
         AttachThreadInput(thatThread, thisThread, FALSE);
       }
     }
+  } else if (!parkCursor) {
+    // the cursor isn't leaving: this desk is new (we just connected, or
+    // windows switched desks) and the server has the cursor.  someone may
+    // be using the local mouse, so hide the cursor where it is instead of
+    // moving it to the center.  the hider window goes under the cursor and
+    // hides itself on the next local mouse motion.
+    POINT pos;
+    if (!GetCursorPos(&pos)) {
+      pos.x = m_xCenter;
+      pos.y = m_yCenter;
+    }
+    LOG_DEBUG("hiding cursor where it is: %+d,%+d", static_cast<int>(pos.x), static_cast<int>(pos.y));
+    SetWindowPos(desk->m_window, HWND_TOP, pos.x, pos.y, 1, 1, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    SetCapture(desk->m_window);
   } else {
     // move hider window under the cursor center, raise, and show it
     SetWindowPos(desk->m_window, HWND_TOP, m_xCenter, m_yCenter, 1, 1, SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -720,7 +735,7 @@ void MSWindowsDesks::deskThread(const void *vdesk)
     case DESKFLOW_MSG_LEAVE:
       m_isOnComputer = false;
       m_keyLayout = (HKL)msg.wParam;
-      deskLeave(desk, m_keyLayout);
+      deskLeave(desk, m_keyLayout, msg.lParam != 0);
       break;
 
     case DESKFLOW_MSG_FAKE_KEY:
@@ -868,7 +883,7 @@ void MSWindowsDesks::checkDesk()
     m_activeDeskName = name;
     sendMessage(DESKFLOW_MSG_SWITCH, 0, 0);
 
-    // hide cursor on new desk
+    // hide cursor on new desk, but don't move it: the cursor isn't leaving
     if (!wasOnComputer) {
       sendMessage(DESKFLOW_MSG_LEAVE, (WPARAM)m_keyLayout, 0);
     }
