@@ -245,6 +245,10 @@ int ArchNetworkBSD::pollSocket(PollEntry pe[], int num, double timeout)
 {
   assert((pe != nullptr && num > 0) || num == 0);
 
+  // get the unblock pipe first, so unblockPollSocket() works on this
+  // thread from now on even if there's nothing to poll yet
+  const int *unblockPipe = getUnblockPipe();
+
   // return if nothing to do
   if (num == 0) {
     if (timeout > 0.0) {
@@ -271,7 +275,6 @@ int ArchNetworkBSD::pollSocket(PollEntry pe[], int num, double timeout)
   int n = num;
 
   // add the unblock pipe
-  const int *unblockPipe = getUnblockPipe();
   if (unblockPipe != nullptr) {
     pfd[n].fd = unblockPipe[0]; // test
     pfd[n].events = POLLIN;
@@ -329,7 +332,10 @@ int ArchNetworkBSD::pollSocket(PollEntry pe[], int num, double timeout)
 
 void ArchNetworkBSD::unblockPollSocket(ArchThread thread)
 {
-  const int *unblockPipe = getUnblockPipeForThread(thread);
+  // only the thread itself makes its pipe, in pollSocket().  making it
+  // here would give it to the calling thread instead.
+  const auto *unblockPipe =
+      static_cast<const int *>(ArchMultithreadPosix::getInstance()->getNetworkDataForThread(thread));
   if (unblockPipe != nullptr) {
     char dummy = 0;
     std::ignore = write(unblockPipe[1], &dummy, 1);
