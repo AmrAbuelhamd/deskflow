@@ -121,6 +121,11 @@ void SocketMultiplexer::removeSocket(ISocket *socket)
 
 [[noreturn]] void SocketMultiplexer::serviceThread(const void *)
 {
+  // set up this thread's poll wake-up before it can hold the job list.  addSocket() and
+  // removeSocket() wake the poll and then wait for the list, so a wake-up that came before
+  // the first poll had set it up was lost and they waited forever.
+  ARCH->pollSocket(nullptr, 0, 0.0);
+
   std::vector<IArchNetwork::PollEntry> pfds;
   IArchNetwork::PollEntry pfd;
 

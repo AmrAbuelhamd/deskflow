@@ -373,6 +373,19 @@ int ArchNetworkWinsock::pollSocket(PollEntry pe[], int num, double timeout)
   int i;
   DWORD n;
 
+  // get the unblock event first, so unblockPollSocket() works on this
+  // thread from now on even if there's nothing to poll yet
+  ArchMultithreadWindows *mt = ArchMultithreadWindows::getInstance();
+  ArchThread thread = mt->newCurrentThread();
+  WSAEVENT *unblockEvent = (WSAEVENT *)mt->getNetworkDataForThread(thread);
+  ARCH->closeThread(thread);
+  if (unblockEvent == nullptr) {
+    unblockEvent = new WSAEVENT;
+    m_unblockEvents.push_back(unblockEvent);
+    *unblockEvent = WSACreateEvent_winsock();
+    mt->setNetworkDataForCurrentThread(unblockEvent);
+  }
+
   // prepare sockets and wait list
   bool canWrite = false;
   WSAEVENT *events = (WSAEVENT *)alloca((num + 1) * sizeof(WSAEVENT));
@@ -421,16 +434,6 @@ int ArchNetworkWinsock::pollSocket(PollEntry pe[], int num, double timeout)
   }
 
   // add the unblock event
-  ArchMultithreadWindows *mt = ArchMultithreadWindows::getInstance();
-  ArchThread thread = mt->newCurrentThread();
-  WSAEVENT *unblockEvent = (WSAEVENT *)mt->getNetworkDataForThread(thread);
-  ARCH->closeThread(thread);
-  if (unblockEvent == nullptr) {
-    unblockEvent = new WSAEVENT;
-    m_unblockEvents.push_back(unblockEvent);
-    *unblockEvent = WSACreateEvent_winsock();
-    mt->setNetworkDataForCurrentThread(unblockEvent);
-  }
   events[n++] = *unblockEvent;
 
   // prepare timeout

@@ -189,7 +189,10 @@ public:
   /*!
   Cause a thread that's in a pollSocket() call to return.  This
   call may return before the thread is unblocked.  If the thread is
-  not in a pollSocket() call this call has no effect.
+  not in a pollSocket() call, its next pollSocket() call returns at
+  once.  This call has no effect on a thread that has never called
+  pollSocket(); a thread can call pollSocket() with no sockets to get
+  ready for it.
   */
   virtual void unblockPollSocket(ArchThread thread) = 0;
 
