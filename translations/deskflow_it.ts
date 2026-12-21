@@ -631,6 +631,18 @@ Vuoi connetterti al server?
         <translation type="unfinished">Utilizzo dell&apos;indirizzo IP: </translation>
     </message>
     <message>
+        <source>Fixed address: </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;Fixed addresses:&lt;br/&gt;%1&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;A fixed address stays the same when the router hands out new addresses. Enter it on the other computer exactly as shown.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Suggested IP: </source>
         <translation type="obsolete">IP suggerito: </translation>
     </message>

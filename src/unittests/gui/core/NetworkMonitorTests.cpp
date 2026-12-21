@@ -95,6 +95,28 @@ void NetworkMonitorTests::testSuggestedAddresses()
   QVERIFY(NetworkMonitor::suggestedAddresses({}).isEmpty());
 }
 
+void NetworkMonitorTests::testFixedAddresses()
+{
+  auto scoped = address("fe80::a1", Connection::Ethernet);
+  scoped.ip.setScopeId(QStringLiteral("en5"));
+  const QList<NetworkAddress> addresses{
+      address("fe80::b2", Connection::WiFi),
+      address("192.168.1.30", Connection::Ethernet),
+      scoped,
+      address("fd00::1", Connection::Ethernet),
+      address("fe80::c3", Connection::Other),
+      address("fe80::d4", Connection::Ethernet, true),
+      address("fe80::a1", Connection::Ethernet),
+  };
+
+  // physical Ethernet and Wi-Fi link-local only, without the scope, Ethernet first, once each
+  const QStringList expected{QStringLiteral("fe80::a1"), QStringLiteral("fe80::b2")};
+  QCOMPARE(ips(NetworkMonitor::fixedAddresses(addresses)), expected);
+
+  QVERIFY(NetworkMonitor::fixedAddresses({address("192.168.1.30", Connection::Ethernet)}).isEmpty());
+  QVERIFY(NetworkMonitor::fixedAddresses({}).isEmpty());
+}
+
 void NetworkMonitorTests::testDescribe()
 {
   QCOMPARE(
@@ -102,6 +124,7 @@ void NetworkMonitorTests::testDescribe()
   );
   QCOMPARE(NetworkMonitor::describe(address("192.168.1.5", Connection::WiFi)), QStringLiteral("192.168.1.5 (Wi-Fi)"));
   QCOMPARE(NetworkMonitor::describe(address("10.211.55.2", Connection::Other, true)), QStringLiteral("10.211.55.2"));
+  QCOMPARE(NetworkMonitor::describe(address("fe80::1", Connection::Ethernet)), QStringLiteral("fe80::1 (Ethernet)"));
 }
 
 QTEST_MAIN(NetworkMonitorTests)

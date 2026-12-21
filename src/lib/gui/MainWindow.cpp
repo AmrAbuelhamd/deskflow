@@ -320,6 +320,7 @@ void MainWindow::connectSlots()
   connect(ui->lineEditName, &QLineEdit::editingFinished, this, &MainWindow::setHostName);
 
   connect(m_networkMonitor, &NetworkMonitor::ipAddressesChanged, this, &MainWindow::updateIpLabel);
+  ui->lblIpAddresses->setTextInteractionFlags(Qt::TextSelectableByMouse);
 }
 
 void MainWindow::toggleLogVisible(bool visible)
@@ -1260,8 +1261,12 @@ void MainWindow::updateIpLabel(const QList<NetworkAddress> &addresses)
 
   static const auto colorText = QStringLiteral(R"(<span style="color:%1;">%2</span>)");
   const auto fixedIP = Settings::value(Settings::Core::Interface).toString();
+  // these listen on every address, the same as none: "::" on IPv6 and IPv4, "0.0.0.0" on IPv4
+  const bool everyAddress =
+      fixedIP.isEmpty() || fixedIP == QStringLiteral("::") || fixedIP == QStringLiteral("0.0.0.0");
+  const bool listensOnIpv6 = fixedIP.isEmpty() || fixedIP == QStringLiteral("::");
 
-  if (fixedIP.isEmpty() && addresses.isEmpty()) {
+  if (everyAddress && addresses.isEmpty()) {
     ui->lblIpAddresses->setText(colorText.arg(palette().linkVisited().color().name(), tr("No IP Detected")));
     ui->lblIpAddresses->setToolTip(tr("Unable to detect an IP address. Check your network connection is active."));
     return;
@@ -1270,7 +1275,7 @@ void MainWindow::updateIpLabel(const QList<NetworkAddress> &addresses)
   QString labelText;
   QString toolTipText = tr("<p>If connecting via the hostname fails, try %1</p>");
 
-  if (!fixedIP.isEmpty()) {
+  if (!everyAddress) {
     labelText = tr("Using IP: ");
     const QHostAddress boundIP(fixedIP);
     const auto bound = std::ranges::find_if(addresses, [&boundIP](const auto &a) { return a.ip == boundIP; });
@@ -1299,6 +1304,26 @@ void MainWindow::updateIpLabel(const QList<NetworkAddress> &addresses)
         ipList.append(address.ip.toString());
       }
       toolTipText = toolTipText.arg(tr("one of the following IPs:<br/>%1").arg(ipList.join("<br/>")));
+    }
+  }
+
+  if (mode == CoreMode::Server && listensOnIpv6) {
+    // the best one fits the label; the tooltip lists them all
+    if (const auto fixed = NetworkMonitor::linkLocalAddresses(); !fixed.isEmpty()) {
+      labelText.append(QStringLiteral("<br/>"));
+      labelText.append(tr("Fixed address: "));
+      labelText.append(NetworkMonitor::describe(fixed.first()));
+      toolTipText.append(
+          tr("<p>A fixed address stays the same when the router hands out new addresses. "
+             "Enter it on the other computer exactly as shown.</p>")
+      );
+      if (fixed.count() > 1) {
+        QStringList described;
+        for (const auto &address : fixed) {
+          described.append(NetworkMonitor::describe(address));
+        }
+        toolTipText.append(tr("<p>Fixed addresses:<br/>%1</p>").arg(described.join(QStringLiteral("<br/>"))));
+      }
     }
   }
 

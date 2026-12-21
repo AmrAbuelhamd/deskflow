@@ -84,6 +84,7 @@ public:
   void handleSuspend();
   void handleResume();
   ClientListener *openClientListener(const NetworkAddress &address);
+  ClientListener *openListener();
   Server *openServer(ServerConfig &config, PrimaryClient *primaryClient);
   bool startServer();
   Server *getServerPtr()

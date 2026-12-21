@@ -7,6 +7,7 @@
 
 #include "ServerConfigTests.h"
 
+#include "common/Settings.h"
 #include "server/Config.h"
 
 class OnlySystemFilter : public InputFilter::Condition
@@ -104,6 +105,25 @@ void ServerConfigTests::equalityCheck_diff_filters()
 
   a.getInputFilter()->addFilterRule(InputFilter::Rule{new OnlySystemFilter()});
   QVERIFY(a != b);
+}
+
+void ServerConfigTests::listenAddressFromSettings()
+{
+  Settings::setSettingsFile(QStringLiteral("tmp/test/ServerConfigTests.conf"));
+  Settings::setValue(Settings::Core::Port, 24800);
+
+  // no address set: every IPv6 and IPv4 address
+  Settings::setValue(Settings::Core::Interface);
+  QCOMPARE(Config::listenAddress().getHostname(), Config::kAnyAddress);
+  QCOMPARE(Config::listenAddress().getPort(), 24800);
+
+  Settings::setValue(Settings::Core::Interface, QStringLiteral("192.168.1.5"));
+  QCOMPARE(Config::listenAddress().getHostname(), std::string("192.168.1.5"));
+
+  Settings::setValue(Settings::Core::Interface, QStringLiteral("0.0.0.0"));
+  QCOMPARE(Config::listenAddress().getHostname(), std::string("0.0.0.0"));
+
+  Settings::setValue(Settings::Core::Interface);
 }
 
 // TODO FIX

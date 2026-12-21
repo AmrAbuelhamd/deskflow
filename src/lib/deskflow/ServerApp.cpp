@@ -65,11 +65,7 @@ ServerApp::ServerApp(IEventQueue *events, const QString &processName) : App(even
 
 void ServerApp::parseArgs()
 {
-  if (const auto address = Settings::value(Settings::Core::Interface).toString(); !address.isEmpty()) {
-    *m_deskflowAddress = NetworkAddress(address.toStdString(), Settings::value(Settings::Core::Port).toInt());
-  } else {
-    *m_deskflowAddress = NetworkAddress(Settings::value(Settings::Core::Port).toInt());
-  }
+  *m_deskflowAddress = ServerConfig::listenAddress();
 
   try {
     m_deskflowAddress->resolve();
@@ -372,7 +368,7 @@ bool ServerApp::startServer()
 
   ClientListener *listener = nullptr;
   try {
-    listener = openClientListener(m_config->getDeskflowAddress());
+    listener = openListener();
     m_server = openServer(*m_config, m_primaryClient);
     listener->setServer(m_server);
     m_server->setListener(listener);
@@ -467,6 +463,27 @@ ClientListener *ServerApp::openClientListener(const NetworkAddress &address)
   });
 
   return listen;
+}
+
+ClientListener *ServerApp::openListener()
+{
+  const NetworkAddress address = m_config->getDeskflowAddress();
+  try {
+    return openClientListener(address);
+  } catch (SocketAddressInUseException &) {
+    throw;
+  } catch (const SocketException &e) {
+    // only the default falls back; an address set in the settings means just that address
+    const bool isDefault = Settings::value(Settings::Core::Interface).toString().isEmpty();
+    if (!isDefault || address.getHostname() != ServerConfig::kAnyAddress) {
+      throw;
+    }
+    LOG_WARN("cannot listen on IPv6, listening on IPv4 only: %s", e.what());
+    NetworkAddress ipv4(address.getPort());
+    ipv4.resolve();
+    m_config->setDeskflowAddress(ipv4);
+    return openClientListener(ipv4);
+  }
 }
 
 Server *ServerApp::openServer(ServerConfig &config, PrimaryClient *primaryClient)
