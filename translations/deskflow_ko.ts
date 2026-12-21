@@ -607,6 +607,18 @@ Do you want to connect to the server?
         <translation type="unfinished">사용 중인 IP: </translation>
     </message>
     <message>
+        <source>Fixed address: </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;Fixed addresses:&lt;br/&gt;%1&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;A fixed address stays the same when the router hands out new addresses. Enter it on the other computer exactly as shown.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>&lt;p&gt;If connecting via the hostname fails, try %1&lt;/p&gt;</source>
         <translation>&lt;p&gt;호스트 이름으로 연결에 실패하면 %1을(를) 시도해 보세요.&lt;/p&gt;</translation>
     </message>
