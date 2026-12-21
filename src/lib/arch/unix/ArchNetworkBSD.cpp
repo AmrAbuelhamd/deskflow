@@ -83,6 +83,13 @@ ArchSocket ArchNetworkBSD::newSocket(AddressFamily family, SocketType type)
     int on = 1;
     setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof(on));
 #endif
+    if (family == AddressFamily::INet6) {
+      // accept IPv4 too; some systems default to IPv6 only
+      int off = 0;
+      if (setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &off, sizeof(off)) == -1) {
+        throwError(errno);
+      }
+    }
   } catch (...) {
     close(fd);
     throw;

@@ -15,6 +15,7 @@ private Q_SLOTS:
   void equalityCheck_diff_alias();
   void equalityCheck_diff_filters();
   //  void equalityCheck_diff_address();
+  void listenAddressFromSettings();
   void equalityCheck_diff_neighbours1();
   void equalityCheck_diff_neighbours2();
   void equalityCheck_diff_neighbours3();

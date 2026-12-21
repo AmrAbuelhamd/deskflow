@@ -343,6 +343,15 @@ public:
   //! Get the server address
   const NetworkAddress &getDeskflowAddress() const;
 
+  //! Address to listen on, from the settings
+  /*!
+  The interface setting when there is one, otherwise every IPv6 and IPv4 address.
+  */
+  static NetworkAddress listenAddress();
+
+  //! Listens on every IPv6 and IPv4 address
+  inline static const std::string kAnyAddress = "::";
+
   //! Get the computer options
   /*!
   Returns all the added options for the named computer.  Returns nullptr

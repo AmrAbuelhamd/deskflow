@@ -370,6 +370,15 @@ const NetworkAddress &Config::getDeskflowAddress() const
   return m_deskflowAddress;
 }
 
+NetworkAddress Config::listenAddress()
+{
+  const auto port = Settings::value(Settings::Core::Port).toInt();
+  if (const auto address = Settings::value(Settings::Core::Interface).toString(); !address.isEmpty()) {
+    return NetworkAddress(address.toStdString(), port);
+  }
+  return NetworkAddress(kAnyAddress, port);
+}
+
 const Config::ScreenOptions *Config::getOptions(const std::string &name) const
 {
   // find options
@@ -555,11 +564,7 @@ void Config::readSectionOptions(ConfigReadContext &s)
   addOption("", kOptionClipboardSharing, Settings::value(Settings::Server::EnableClipboard).toBool());
   addOption("", kOptionClipboardSharingSize, Settings::value(Settings::Server::ClipboardSize).toUInt() * 1024);
 
-  if (const auto address = Settings::value(Settings::Core::Interface).toString(); !address.isEmpty()) {
-    m_deskflowAddress = NetworkAddress(address.toStdString(), Settings::value(Settings::Core::Port).toInt());
-  } else {
-    m_deskflowAddress = NetworkAddress(Settings::value(Settings::Core::Port).toInt());
-  }
+  m_deskflowAddress = listenAddress();
   try {
     m_deskflowAddress.resolve();
   } catch (SocketAddressException &e) {
