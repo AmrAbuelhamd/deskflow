@@ -6,23 +6,21 @@
 
 #include "NetworkMonitor.h"
 
+#include "net/NetworkAdapters.h"
+
 #include <QAbstractSocket>
 #include <QList>
 #include <QNetworkInterface>
-#include <QRegularExpression>
 #include <QSet>
 #include <QTimer>
+
+#include <algorithm>
 
 namespace deskflow::gui {
 
 bool NetworkMonitor::isVirtualInterface(const QString &interfaceName)
 {
-  // Common virtual network interface patterns
-  static const auto virtualRegEx = QRegularExpression(
-      QStringLiteral("^vboxnet|vmnet|docker|virbr|veth|br\\-|tun|utun|awdl|p2p|llw|anpi|tap|vEth"),
-      QRegularExpression::CaseInsensitiveOption
-  );
-  return virtualRegEx.match(interfaceName).hasMatch();
+  return deskflow::net::isVirtualAdapterName(interfaceName);
 }
 
 NetworkMonitor::NetworkMonitor(QObject *parent) : QObject(parent), m_checkTimer(new QTimer(this))
@@ -64,9 +62,7 @@ QList<NetworkAddress> NetworkMonitor::addresses()
       continue;
     }
 
-    const bool isP2P = (interface.flags() & QNetworkInterface::IsPointToPoint);
-    const bool isVirtualType = interface.type() == QNetworkInterface::Virtual;
-    const bool isVirtual = isVirtualInterface(interface.humanReadableName()) || isP2P || isVirtualType;
+    const bool isVirtual = deskflow::net::isVirtualAdapter(interface);
     const auto addressEntries = interface.addressEntries();
     // link-local is only worth offering when it's a physical interface's only address, e.g. a direct ethernet cable
     const bool hasNonLinkLocal = std::ranges::any_of(addressEntries, [](const QNetworkAddressEntry &entry) {
@@ -153,6 +149,53 @@ QList<NetworkAddress> NetworkMonitor::suggestedAddresses(const QList<NetworkAddr
     suggested.append(addresses.first());
 
   return suggested;
+}
+
+QList<NetworkAddress> NetworkMonitor::linkLocalAddresses()
+{
+  QList<NetworkAddress> result;
+  for (const auto &interface : QNetworkInterface::allInterfaces()) {
+    const auto flags = interface.flags();
+    if (!(flags & QNetworkInterface::IsUp) || !(flags & QNetworkInterface::IsRunning) ||
+        (flags & QNetworkInterface::IsLoopBack)) {
+      continue;
+    }
+
+    auto connection = NetworkAddress::Connection::Other;
+    if (const auto kind = deskflow::net::adapterKind(interface); kind == deskflow::net::AdapterKind::Ethernet)
+      connection = NetworkAddress::Connection::Ethernet;
+    else if (kind == deskflow::net::AdapterKind::WiFi)
+      connection = NetworkAddress::Connection::WiFi;
+
+    const bool isVirtual = deskflow::net::isVirtualAdapter(interface);
+    for (const auto &entry : interface.addressEntries()) {
+      result.append({entry.ip(), connection, isVirtual});
+    }
+  }
+  return fixedAddresses(result);
+}
+
+QList<NetworkAddress> NetworkMonitor::fixedAddresses(const QList<NetworkAddress> &addresses)
+{
+  QList<NetworkAddress> fixed;
+  for (auto address : addresses) {
+    const bool isEthernetOrWiFi = address.connection == NetworkAddress::Connection::Ethernet ||
+                                  address.connection == NetworkAddress::Connection::WiFi;
+    if (address.isVirtual || !isEthernetOrWiFi || address.ip.protocol() != QHostAddress::IPv6Protocol ||
+        !address.ip.isLinkLocal()) {
+      continue;
+    }
+    // the client picks its own adapter, so this one's doesn't belong in the address
+    address.ip.setScopeId(QString());
+    if (!fixed.contains(address)) {
+      fixed.append(address);
+    }
+  }
+
+  std::ranges::stable_sort(fixed, [](const NetworkAddress &a, const NetworkAddress &b) {
+    return a.connection == NetworkAddress::Connection::Ethernet && b.connection != NetworkAddress::Connection::Ethernet;
+  });
+  return fixed;
 }
 
 QString NetworkMonitor::describe(const NetworkAddress &address)

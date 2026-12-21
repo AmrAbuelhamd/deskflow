@@ -92,6 +92,18 @@ public:
   static QList<NetworkAddress> suggestedAddresses(const QList<NetworkAddress> &addresses);
 
   /**
+   * @brief This computer's fixed addresses: see fixedAddresses()
+   */
+  static QList<NetworkAddress> linkLocalAddresses();
+
+  /**
+   * @brief Pick the fixed addresses, best first
+   * These are the IPv6 link-local addresses of physical Ethernet and Wi-Fi adapters, without the scope.
+   * They don't change when the router hands out new addresses, and a client can use one as it is.
+   */
+  static QList<NetworkAddress> fixedAddresses(const QList<NetworkAddress> &addresses);
+
+  /**
    * @brief Describe an address with its kind of connection, e.g. "192.168.1.2 (Wi-Fi)"
    * @param address The address to describe
    * @return The address followed by its kind of connection, when known

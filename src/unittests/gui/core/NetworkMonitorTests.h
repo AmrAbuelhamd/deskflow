@@ -14,5 +14,6 @@ private Q_SLOTS:
   void testVirtualInterface();
   void testSortAddresses();
   void testSuggestedAddresses();
+  void testFixedAddresses();
   void testDescribe();
 };
