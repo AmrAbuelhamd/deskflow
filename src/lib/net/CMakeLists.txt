@@ -24,6 +24,8 @@ add_library(net STATIC
   ISocket.h
   ISocketFactory.h
   ISocketMultiplexerJob.h
+  NetworkAdapters.cpp
+  NetworkAdapters.h
   NetworkAddress.cpp
   NetworkAddress.h
   SecureListenSocket.cpp

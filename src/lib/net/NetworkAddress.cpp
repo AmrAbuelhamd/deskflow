@@ -9,10 +9,34 @@
 
 #include "arch/Arch.h"
 #include "arch/ArchException.h"
+#include "net/NetworkAdapters.h"
 #include "net/SocketException.h"
 
 #include <algorithm>
 #include <cstdlib>
+
+namespace {
+
+// a link-local address only works through one adapter; with none named, try each of ours
+std::vector<ArchNetAddress> nameToAddresses(const std::string &hostname)
+{
+  if (!deskflow::net::isUnscopedLinkLocal(hostname)) {
+    return ARCH->nameToAddr(hostname);
+  }
+
+  std::vector<ArchNetAddress> addresses;
+  for (const auto scopeId : deskflow::net::linkLocalScopes(deskflow::net::linkLocalAdapters())) {
+    try {
+      auto scoped = ARCH->nameToAddr(hostname + "%" + std::to_string(scopeId));
+      addresses.insert(addresses.end(), scoped.begin(), scoped.end());
+    } catch (ArchNetworkNameException &) {
+      // that adapter can't take it, try the next one
+    }
+  }
+  return addresses;
+}
+
+} // namespace
 
 //
 // NetworkAddress
@@ -75,11 +99,6 @@ NetworkAddress::NetworkAddress(const std::string &hostname, int port) : m_hostna
       auto endHostnameIt = static_cast<int>(hostIt) - 1;
       m_hostname = m_hostname.substr(1, endHostnameIt > 0 ? endHostnameIt : 0);
     }
-
-    // ensure that ipv6 link-local adress ended with scope id
-    if (m_hostname.rfind("fe80:", 0) == 0 && m_hostname.find('%') == std::string::npos) {
-      throw SocketAddressException(SocketAddressException::SocketError::Unknown, m_hostname, m_port);
-    }
   }
 
   // check port number
@@ -128,7 +147,7 @@ size_t NetworkAddress::resolve(size_t index)
     } else {
       std::vector<ArchNetAddress> ipAddresses;
       {
-        auto addresses = ARCH->nameToAddr(m_hostname);
+        auto addresses = nameToAddresses(m_hostname);
         for (auto address : addresses) {
           if (ARCH->getAddrFamily(address) != IArchNetwork::AddressFamily::Unknown) {
             ipAddresses.emplace_back(address);

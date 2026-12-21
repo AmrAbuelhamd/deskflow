@@ -45,4 +45,10 @@ create_test(
   WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/src/lib/net"
 )
 
-
+create_test(
+  NAME NetworkAdaptersTests
+  DEPENDS net
+  LIBS base arch mt io ${extra_libs}
+  SOURCE NetworkAdaptersTests.cpp
+  WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/src/lib/net"
+)
