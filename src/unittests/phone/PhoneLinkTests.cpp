@@ -7,6 +7,7 @@
 #include "PhoneLinkTests.h"
 
 #include "../deskflow/MockEventQueue.h"
+#include "base/ILogOutputter.h"
 #include "phone/Helper.h"
 #include "phone/PhoneLink.h"
 #include "phone/PhoneMessages.h"
@@ -33,6 +34,11 @@ namespace {
 const auto kAdb = QStringLiteral(R"sh(#!/bin/sh
 cd "$(dirname "$0")"
 [ -e /dev/fd/99 ] && echo inherited > inherited
+if [ -e broken ]; then
+  echo "one line" >&2; sleep 0.1; echo "and another" >&2
+  echo "failed" >> failures
+  exit 1
+fi
 head -c %1 > helper
 printf '\001\000\000\000\010\000\000\001\211\000\000\003\123'
 printf '\002\000\000\000\002hi'
@@ -73,6 +79,31 @@ public:
 private:
   mutable std::mutex m_mutex;
   QStringList m_seen;
+};
+
+//! Counts the lines in the log about what went wrong on the phone
+class Errors : public ILogOutputter
+{
+public:
+  void open(const QString &) override
+  {
+    // do nothing
+  }
+
+  void close() override
+  {
+    // do nothing
+  }
+
+  bool write(LogLevel::Level, const QString &message) override
+  {
+    if (message.contains("one line\nand another")) {
+      ++count;
+    }
+    return true;
+  }
+
+  std::atomic<int> count = 0;
 };
 
 const QStringList kConnected = {"connected 393x851", "copied hi"};
@@ -200,6 +231,29 @@ void PhoneLinkTests::switchesOnAndOff()
   QTRY_COMPARE(state.load(), State::Connected);
   link.switchOn(false);
   QTRY_COMPARE(state.load(), State::Off);
+
+  // the switch lasts when the server starts again, e.g. after a sleep, whatever the setting was at first
+  link.stop();
+  QTRY_COMPARE(state.load(), State::None);
+  link.start(true);
+  QTRY_COMPARE(state.load(), State::Off);
+}
+
+void PhoneLinkTests::saysTheSameErrorOnce()
+{
+  QFile broken(m_sdk->filePath("platform-tools/broken"));
+  QVERIFY(broken.open(QIODevice::WriteOnly));
+  auto *errors = new Errors;
+  m_log.insert(errors);
+
+  Events events;
+  PhoneLink link(&events);
+  link.start(true);
+  QTRY_COMPARE(phoneFile("failures"), "failed\nfailed\n");
+  link.stop();
+  QCOMPARE(errors->count.load(), 1);
+  m_log.remove(errors);
+  delete errors;
 }
 
 QTEST_GUILESS_MAIN(PhoneLinkTests)

@@ -38,7 +38,12 @@ PhoneClientProxy::PhoneClientProxy(PhoneLink &link, QSize screen, std::function<
   m_events->addHandler(EventTypes::PhoneCopied, &m_link, [this](const Event &event) {
     copied(static_cast<const PhoneText *>(event.getDataObject())->text);
   });
-  m_events->addHandler(EventTypes::PhoneDisconnected, &m_link, [this](const Event &) { close(nullptr); });
+  m_events->addHandler(EventTypes::PhoneDisconnected, &m_link, [this](const Event &) {
+    // before anything else, as the phone may be back already and the server takes only one. This deletes the object.
+    m_events->addEvent(
+        Event(EventTypes::ClientProxyDisconnected, getEventTarget(), nullptr, Event::EventFlags::DeliverImmediately)
+    );
+  });
 }
 
 PhoneClientProxy::~PhoneClientProxy()

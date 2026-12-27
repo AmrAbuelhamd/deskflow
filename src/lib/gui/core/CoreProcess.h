@@ -17,6 +17,8 @@
 #include <QProcess>
 #include <QTimer>
 
+#include <optional>
+
 namespace deskflow::gui {
 
 namespace ipc {
@@ -136,6 +138,7 @@ private:
   QMutex m_processMutex;
   QString m_secureSocketVersion;
   std::optional<ProcessMode> m_lastProcessMode = std::nullopt;
+  std::optional<bool> m_phoneSwitch; // the menu's switch, for when the core is connected
   QTimer m_retryTimer;
   deskflow::gui::ipc::CoreIpcClient *m_coreIpcClient = nullptr;
   deskflow::gui::ipc::DaemonIpcClient *m_daemonIpcClient = nullptr;

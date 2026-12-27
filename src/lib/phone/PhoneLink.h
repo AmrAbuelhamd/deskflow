@@ -17,6 +17,7 @@
 
 #include <chrono>
 #include <functional>
+#include <optional>
 #include <string>
 
 class IEventQueue;
@@ -48,8 +49,8 @@ struct PhoneText : public EventData
 //! The Android phone plugged into this computer, used as a screen of the server.
 //!
 //! Nothing is installed on the phone. A small helper is copied to it and started over adb, which
-//! has the right to press keys and add a pointer there; it stops, and leaves nothing behind, when
-//! this does or when the cable is pulled out. While it's switched on, it comes back by itself.
+//! has the right to press keys and add a pointer there; it stops when this does or when the cable
+//! is pulled out. While it's switched on, it comes back by itself.
 //!
 //! What happens on the phone is sent to the event queue, with this as the target:
 //! - PhoneConnected and PhoneTurned, with a PhoneScreen
@@ -66,7 +67,7 @@ public:
   //! The server's one, if this is a server
   static PhoneLink *instance();
 
-  //! The server started, with the menu's switch on or off
+  //! The server started. It's switched on or off like this until the menu's switch is used.
   void start(bool on);
 
   //! The server stopped. Returns once the helper has.
@@ -91,11 +92,13 @@ public:
   virtual void send(const QByteArray &message);
 
 private:
+  bool isWanted() const;
   void update();
   void startHelper();
   void stopHelper();
   void helperStopped();
   void receive();
+  void readErrors();
   void logErrors();
   void setState(State state);
 
@@ -108,10 +111,11 @@ private:
   QTimer m_retry{this};
   QTimer m_pause{this};
   QByteArray m_received;
+  QByteArray m_errors;
   QByteArray m_lastErrors;
   State m_state = State::None;
   bool m_started = false;
-  bool m_on = false;
+  std::optional<bool> m_on;
   bool m_connected = false;
 };
 

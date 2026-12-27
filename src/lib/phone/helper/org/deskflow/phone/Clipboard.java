@@ -32,7 +32,6 @@ final class Clipboard implements ClipboardManager.OnPrimaryClipChangedListener {
   private final ClipboardManager manager;
   private final Listener listener;
   private String last;
-  private boolean pasting;
 
   Clipboard(Context context, Handler handler, Listener listener) throws ReflectiveOperationException {
     // getSystemService() would make one for the system's package, which the shell may not use
@@ -54,7 +53,7 @@ final class Clipboard implements ClipboardManager.OnPrimaryClipChangedListener {
   public void onPrimaryClipChanged() {
     String text;
     synchronized (this) {
-      text = pasting ? null : text(manager.getPrimaryClip());
+      text = text(manager.getPrimaryClip());
       if (text == null || text.equals(last)) {
         return;
       }
@@ -66,20 +65,23 @@ final class Clipboard implements ClipboardManager.OnPrimaryClipChangedListener {
   /** Types what no keyboard has: pastes it, and puts back what was copied before. */
   synchronized void paste(String text, Injector injector) throws ReflectiveOperationException {
     ClipData before = manager.getPrimaryClip();
-    pasting = true;
+    String lastBefore = last;
+    last = text; // so that it isn't taken for something that was copied
+    manager.setPrimaryClip(clip(text));
+    injector.clickAndWait(KeyEvent.KEYCODE_PASTE);
+    SystemClock.sleep(PASTE_MS);
     try {
-      manager.setPrimaryClip(clip(text));
-      injector.clickAndWait(KeyEvent.KEYCODE_PASTE);
-      SystemClock.sleep(PASTE_MS);
       if (before != null) {
         before.getDescription().setExtras(noPreview());
         manager.setPrimaryClip(before);
       } else {
         manager.clearPrimaryClip();
       }
-    } finally {
-      pasting = false;
+    } catch (SecurityException e) {
+      // a picture, for example, that only its own app may put there
+      manager.clearPrimaryClip();
     }
+    last = lastBefore;
   }
 
   private static String text(ClipData clip) {

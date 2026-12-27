@@ -2083,14 +2083,14 @@ void Server::removeOldClient(BaseClientProxy *client)
 
 void Server::forceLeaveClient(const BaseClientProxy *client)
 {
+  // stop waiting to switch to this client
+  if (client == m_switchComputer) {
+    stopSwitch();
+  }
+
   if (const auto *active = (m_activeSaver != nullptr) ? m_activeSaver : m_active; active == client) {
     // record new position (center of primary computer)
     m_primaryClient->getCursorCenter(m_x, m_y);
-
-    // stop waiting to switch to this client
-    if (active == m_switchComputer) {
-      stopSwitch();
-    }
 
     // don't notify active computer since it has probably already
     // disconnected.

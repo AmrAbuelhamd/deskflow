@@ -22,6 +22,7 @@ struct Sent
 {
   EventTypes type;
   uint32_t seqNum;
+  bool atOnce;
 };
 
 //! Keeps what's sent to the server, and passes on what comes from the phone
@@ -41,7 +42,8 @@ public:
   void addEvent(Event &&event) override
   {
     const auto *info = static_cast<const IComputer::ClipboardInfo *>(event.getData());
-    sent.push_back({event.getType(), info != nullptr ? info->m_sequenceNumber : 0});
+    const auto atOnce = (event.getFlags() & Event::EventFlags::DeliverImmediately) != 0;
+    sent.push_back({event.getType(), info != nullptr ? info->m_sequenceNumber : 0, atOnce});
     Event::deleteData(event);
   }
 
@@ -206,6 +208,7 @@ void PhoneClientProxyTests::disconnects()
     f.events.fromPhone(EventTypes::PhoneDisconnected);
     QCOMPARE(f.events.sent.size(), size_t{1});
     QCOMPARE(f.events.sent[0].type, EventTypes::ClientProxyDisconnected);
+    QVERIFY(f.events.sent[0].atOnce); // or the phone couldn't connect again before the server knows
   }
 
   Events events;

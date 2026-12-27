@@ -14,6 +14,8 @@
 #include <QDir>
 #include <QStandardPaths>
 
+#include <utility>
+
 using namespace std::chrono_literals;
 
 namespace deskflow::phone {
@@ -78,7 +80,7 @@ PhoneLink::PhoneLink(IEventQueue *events) : m_events(events)
   connect(&m_retry, &QTimer::timeout, this, &PhoneLink::update);
   connect(&m_pause, &QTimer::timeout, this, &PhoneLink::update);
   connect(&m_adb, &QProcess::readyReadStandardOutput, this, &PhoneLink::receive);
-  connect(&m_adb, &QProcess::readyReadStandardError, this, &PhoneLink::logErrors);
+  connect(&m_adb, &QProcess::readyReadStandardError, this, &PhoneLink::readErrors);
   connect(&m_adb, &QProcess::finished, this, &PhoneLink::helperStopped);
   connect(&m_adb, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
     if (error == QProcess::FailedToStart) {
@@ -115,7 +117,7 @@ void PhoneLink::start(bool on)
 {
   QMetaObject::invokeMethod(this, [this, on] {
     m_started = isSupported();
-    m_on = on;
+    m_on = m_on.value_or(on);
     update();
   });
 }
@@ -182,9 +184,14 @@ void PhoneLink::send(const QByteArray &message)
   });
 }
 
+bool PhoneLink::isWanted() const
+{
+  return m_started && m_on.value_or(false) && !m_pause.isActive();
+}
+
 void PhoneLink::update()
 {
-  if (m_started && m_on && !m_pause.isActive()) {
+  if (isWanted()) {
     if (m_adb.state() == QProcess::NotRunning) {
       startHelper();
     }
@@ -196,7 +203,7 @@ void PhoneLink::update()
   if (!m_started) {
     setState(State::None);
   } else {
-    setState(m_on ? State::Paused : State::Off);
+    setState(m_on.value_or(false) ? State::Paused : State::Off);
   }
 }
 
@@ -233,12 +240,13 @@ void PhoneLink::stopHelper()
 
 void PhoneLink::helperStopped()
 {
+  logErrors();
   if (m_connected) {
     LOG_INFO("phone disconnected");
     m_connected = false;
     m_events->addEvent(Event(EventTypes::PhoneDisconnected, this));
   }
-  if (m_started && m_on && !m_pause.isActive()) {
+  if (isWanted()) {
     setState(State::Waiting);
     m_retry.start(kRetryTime);
   }
@@ -265,10 +273,18 @@ void PhoneLink::receive()
   }
 }
 
+void PhoneLink::readErrors()
+{
+  m_errors += m_adb.readAllStandardError();
+  if (m_connected) {
+    logErrors();
+  }
+}
+
 void PhoneLink::logErrors()
 {
-  // once, as adb says the same each time it's tried again
-  if (const auto errors = m_adb.readAllStandardError().trimmed(); errors != m_lastErrors) {
+  // once, as it's the same each time the phone is tried again
+  if (const auto errors = std::exchange(m_errors, {}).trimmed(); !errors.isEmpty() && errors != m_lastErrors) {
     m_lastErrors = errors;
     LOG_WARN("phone: %s", errors.constData());
   }

@@ -22,6 +22,7 @@ private Q_SLOTS:
   void comesBackAfterTheCableWasOut();
   void leavesThePhoneAloneForAWhile();
   void switchesOnAndOff();
+  void saysTheSameErrorOnce();
 
 private:
   QByteArray phoneFile(const char *name) const;

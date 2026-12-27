@@ -208,12 +208,12 @@ void ServerApp::stopServer()
 {
   using enum ServerState;
   if (m_serverState == Started) {
-    m_phone->stop();
     getEvents()->removeHandler(EventTypes::PhoneConnected, m_phone.get());
     deskflow::sharedmonitor::stop();
     deskflow::filetransfer::stop();
     closeServer(m_server);
     closeClientListener(m_listener);
+    m_phone->stop(); // last, as the phone may take a while
     m_server = nullptr;
     m_listener = nullptr;
     m_serverState = Initialized;
