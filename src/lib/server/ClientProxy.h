@@ -35,7 +35,7 @@ public:
   /*!
   Ask the client to disconnect, using \p msg as the reason.
   */
-  void close(const char *msg) const;
+  void close(const char *msg) const override;
 
   //@}
   //! @name accessors

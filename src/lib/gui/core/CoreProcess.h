@@ -17,6 +17,8 @@
 #include <QProcess>
 #include <QTimer>
 
+#include <optional>
+
 namespace deskflow::gui {
 
 namespace ipc {
@@ -27,6 +29,7 @@ class DaemonIpcClient;
 class CoreProcess : public QObject
 {
   using ConnectionState = deskflow::core::ConnectionState;
+  using PhoneState = deskflow::core::PhoneState;
   using ProcessMode = Settings::ProcessMode;
   using ProcessState = deskflow::core::ProcessState;
   Q_OBJECT
@@ -49,6 +52,8 @@ public:
   void retryDaemon();
   //! Switches the shared monitor to this computer or the other one
   void switchSharedMonitor(bool toThisComputer);
+  //! Switches the use of the phone on or off, without a restart
+  void switchPhone(bool on);
 
   // getters
   Settings::CoreMode mode() const
@@ -98,6 +103,7 @@ Q_SIGNALS:
   void missingKeyboardLayouts(const QString &layouts);
   //! "here" (the shared monitor shows this computer), "other" or "none" (not watched)
   void sharedMonitorChanged(const QString &state);
+  void phoneStateChanged(deskflow::core::PhoneState state);
 
 private Q_SLOTS:
   void onProcessFinished(int exitCode, QProcess::ExitStatus);
@@ -132,6 +138,7 @@ private:
   QMutex m_processMutex;
   QString m_secureSocketVersion;
   std::optional<ProcessMode> m_lastProcessMode = std::nullopt;
+  std::optional<bool> m_phoneSwitch; // the menu's switch, for when the core is connected
   QTimer m_retryTimer;
   deskflow::gui::ipc::CoreIpcClient *m_coreIpcClient = nullptr;
   deskflow::gui::ipc::DaemonIpcClient *m_daemonIpcClient = nullptr;

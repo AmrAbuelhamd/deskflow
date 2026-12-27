@@ -23,9 +23,11 @@
 #include "net/SocketException.h"
 #include "net/SocketMultiplexer.h"
 #include "net/TCPSocketFactory.h"
+#include "phone/PhoneLink.h"
 #include "server/ClientListener.h"
 #include "server/ClientProxy.h"
 #include "server/Config.h"
+#include "server/PhoneClientProxy.h"
 #include "server/PrimaryClient.h"
 #include "server/Server.h"
 #include "sharedmonitor/Integration.h"
@@ -57,11 +59,14 @@ using namespace deskflow::server;
 // ServerApp
 //
 
-ServerApp::ServerApp(IEventQueue *events, const QString &processName) : App(events, processName)
+ServerApp::ServerApp(IEventQueue *events, const QString &processName)
+    : App(events, processName),
+      m_phone(std::make_unique<deskflow::phone::PhoneLink>(events))
 {
   m_name = Settings::value(Settings::Core::ComputerName).toString().toStdString();
-  // do nothing
 }
+
+ServerApp::~ServerApp() = default;
 
 void ServerApp::parseArgs()
 {
@@ -146,6 +151,13 @@ void ServerApp::handleClientConnected(const Event &, ClientListener *listener)
   }
 }
 
+void ServerApp::handlePhoneConnected(const Event &event)
+{
+  const auto *screen = static_cast<const deskflow::phone::PhoneScreen *>(event.getDataObject());
+  const auto seqNum = [server = m_server] { return server->getSeqNum(); };
+  m_server->adoptClient(new PhoneClientProxy(*m_phone, screen->size, seqNum, getEvents()));
+}
+
 void ServerApp::closeServer(Server *server)
 {
   if (server == nullptr) {
@@ -196,10 +208,12 @@ void ServerApp::stopServer()
 {
   using enum ServerState;
   if (m_serverState == Started) {
+    getEvents()->removeHandler(EventTypes::PhoneConnected, m_phone.get());
     deskflow::sharedmonitor::stop();
     deskflow::filetransfer::stop();
     closeServer(m_server);
     closeClientListener(m_listener);
+    m_phone->stop(); // last, as the phone may take a while
     m_server = nullptr;
     m_listener = nullptr;
     m_serverState = Initialized;
@@ -375,6 +389,12 @@ bool ServerApp::startServer()
     m_listener = listener;
     deskflow::filetransfer::startServer();
     deskflow::sharedmonitor::startServer(deskflow::sharedmonitor::optionsFromSettings());
+    if (m_config->isComputer(deskflow::phone::kScreenName)) {
+      getEvents()->addHandler(EventTypes::PhoneConnected, m_phone.get(), [this](const Event &event) {
+        handlePhoneConnected(event);
+      });
+      m_phone->start(Settings::value(Settings::Server::Phone).toBool());
+    }
     LOG_DEBUG("started server, waiting for clients");
     ipcSendConnectionState(deskflow::core::ConnectionState::Listening);
     m_serverState = Started;

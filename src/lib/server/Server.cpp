@@ -21,7 +21,6 @@
 #include "deskflow/ipc/CoreIpc.h"
 #include "net/TCPSocket.h"
 #include "server/ClientListener.h"
-#include "server/ClientProxy.h"
 #include "server/ClientProxyUnknown.h"
 #include "server/PrimaryClient.h"
 
@@ -2017,9 +2016,7 @@ void Server::closeClient(BaseClientProxy *client, const char *msg)
   LOG_INFO("disconnecting client \"%s\"", getName(client).c_str());
 
   // send message
-  // FIXME -- avoid type cast (kinda hard, though)
-  auto clientProxy = static_cast<ClientProxy *>(client);
-  clientProxy->close(msg);
+  client->close(msg);
 
   // install timer.  wait timeout seconds for client to close.
   double timeout = 5.0;
@@ -2086,14 +2083,14 @@ void Server::removeOldClient(BaseClientProxy *client)
 
 void Server::forceLeaveClient(const BaseClientProxy *client)
 {
+  // stop waiting to switch to this client
+  if (client == m_switchComputer) {
+    stopSwitch();
+  }
+
   if (const auto *active = (m_activeSaver != nullptr) ? m_activeSaver : m_active; active == client) {
     // record new position (center of primary computer)
     m_primaryClient->getCursorCenter(m_x, m_y);
-
-    // stop waiting to switch to this client
-    if (active == m_switchComputer) {
-      stopSwitch();
-    }
 
     // don't notify active computer since it has probably already
     // disconnected.

@@ -8,6 +8,7 @@
 
 #include "base/Log.h"
 #include "common/Constants.h"
+#include "phone/PhoneLink.h"
 #include "sharedmonitor/SharedMonitor.h"
 
 #include <QLocalSocket>
@@ -47,7 +48,29 @@ void CoreIpcServer::processCommand(QLocalSocket *clientSocket, const QString &co
     deskflow::sharedmonitor::requestSwitch(parts.size() >= 2 && parts.at(1) == QStringLiteral("here"));
     return;
   }
+  if (command.startsWith(QStringLiteral("phone"))) {
+    processPhoneCommand(clientSocket, command, parts.value(1));
+    return;
+  }
   LOG_WARN("core ipc server got unknown command: %s", command.toUtf8().constData());
+}
+
+void CoreIpcServer::processPhoneCommand(QLocalSocket *clientSocket, const QString &command, const QString &args)
+{
+  auto *phone = deskflow::phone::PhoneLink::instance();
+  if (phone == nullptr) {
+    writeToClientSocket(clientSocket, QStringLiteral("phone=None"));
+    return;
+  }
+
+  if (command == QStringLiteral("phoneSwitch")) {
+    phone->switchOn(args == QStringLiteral("on"));
+  } else if (command == QStringLiteral("phonePause")) {
+    phone->pause(std::chrono::minutes(args.toInt()));
+  } else if (command == QStringLiteral("phoneResume")) {
+    phone->resume();
+  }
+  phone->reportState(); // the answer to any of these
 }
 
 } // namespace deskflow::core::ipc

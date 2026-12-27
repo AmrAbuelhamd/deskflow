@@ -34,13 +34,15 @@ add_library(server STATIC
   Config.h
   InputFilter.cpp
   InputFilter.h
+  PhoneClientProxy.cpp
+  PhoneClientProxy.h
   PrimaryClient.cpp
   PrimaryClient.h
   Server.cpp
   Server.h
 )
 
-target_link_libraries(server PUBLIC common filetransfer)
+target_link_libraries(server PUBLIC common filetransfer phone)
 
 if(UNIX)
   target_link_libraries(server PUBLIC app)

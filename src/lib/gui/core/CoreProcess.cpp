@@ -27,9 +27,12 @@
 #include <QMutexLocker>
 #include <QRegularExpression>
 
+#include <utility>
+
 namespace deskflow::gui {
 
 const int kRetryDelay = 1000;
+const int kQuitTimeout = 3000;
 const auto kLineSplitRegex = QRegularExpression("\r|\n|\r\n");
 
 QString CoreProcess::processModeToString(const Settings::ProcessMode mode)
@@ -470,10 +473,14 @@ void CoreProcess::start(std::optional<ProcessMode> processModeOption)
               m_coreIpcClient, &ipc::CoreIpcClient::commandReceived, this, &CoreProcess::onCoreIpcMessageReceived,
               Qt::QueuedConnection
           );
-          connect(m_coreIpcClient, &ipc::CoreIpcClient::connected, this, [client = m_coreIpcClient] {
+          connect(m_coreIpcClient, &ipc::CoreIpcClient::connected, this, [this, client = m_coreIpcClient] {
             qDebug("connected to core ipc server");
             // what the shared monitor shows, in case the core said so before this connected
             client->sendCommand(QStringLiteral("sharedMonitorQuery"));
+            client->sendCommand(QStringLiteral("phoneQuery"));
+            if (m_phoneSwitch) {
+              switchPhone(*std::exchange(m_phoneSwitch, std::nullopt));
+            }
           });
           connect(m_coreIpcClient, &ipc::CoreIpcClient::connectionFailed, this, [] {
             qWarning("failed to establish core ipc connection");
@@ -581,6 +588,9 @@ void CoreProcess::cleanup()
   const auto isRunning = m_processState == ProcessState::Started;
   if (isDesktop && isRunning) {
     stop();
+    if (m_process) {
+      m_process->waitForFinished(kQuitTimeout); // it's killed with this object, so let it finish first
+    }
   }
 }
 
@@ -626,6 +636,7 @@ void CoreProcess::setProcessState(ProcessState state)
   Q_EMIT processStateChanged(state);
   if (state == ProcessState::Stopped) {
     Q_EMIT sharedMonitorChanged(QStringLiteral("none"));
+    Q_EMIT phoneStateChanged(PhoneState::None);
   }
 }
 
@@ -638,6 +649,15 @@ void CoreProcess::switchSharedMonitor(bool toThisComputer)
   m_coreIpcClient->sendCommand(
       QStringLiteral("sharedMonitorSwitch"), toThisComputer ? QStringLiteral("here") : QStringLiteral("other")
   );
+}
+
+void CoreProcess::switchPhone(bool on)
+{
+  if (!m_coreIpcClient || !m_coreIpcClient->isConnected()) {
+    m_phoneSwitch = on; // the core may have started already, with the setting as it was
+    return;
+  }
+  m_coreIpcClient->sendCommand(QStringLiteral("phoneSwitch"), on ? QStringLiteral("on") : QStringLiteral("off"));
 }
 
 void CoreProcess::onCoreIpcMessageReceived(const QString &command, const QString &args)
@@ -653,6 +673,12 @@ void CoreProcess::onCoreIpcMessageReceived(const QString &command, const QString
     setConnectionState(state);
   } else if (command == "sharedMonitor") {
     Q_EMIT sharedMonitorChanged(args);
+  } else if (command == "phone") {
+    bool ok = false;
+    const auto state = QMetaEnum::fromType<PhoneState>().keyToValue(args.toUtf8().constData(), &ok);
+    if (ok) {
+      Q_EMIT phoneStateChanged(static_cast<PhoneState>(state));
+    }
   } else if (command == "connectedClients") {
     const auto clients = args.isEmpty() ? QStringList() : args.split(",");
     Q_EMIT connectedClientsChanged(clients);

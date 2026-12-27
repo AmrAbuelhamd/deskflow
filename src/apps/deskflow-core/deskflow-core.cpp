@@ -7,6 +7,7 @@
  */
 
 #include "CoreArgParser.h"
+#include "PhoneCommand.h"
 
 #include "arch/Arch.h"
 #include "base/EventQueue.h"
@@ -17,6 +18,7 @@
 #include "deskflow/ServerApp.h"
 #include "deskflow/ipc/CoreIpc.h"
 #include "deskflow/ipc/CoreIpcServer.h"
+#include "phone/PhoneLink.h"
 #include "sharedmonitor/SharedMonitor.h"
 
 #if defined(Q_OS_WIN)
@@ -26,6 +28,7 @@
 
 #include <QApplication>
 #include <QFileInfo>
+#include <QMetaEnum>
 #include <QSharedMemory>
 #include <QTextStream>
 #include <QThread>
@@ -85,6 +88,10 @@ int main(int argc, char **argv)
   ArchMiscWindows::setInstanceWin32(GetModuleHandle(nullptr));
 #endif
 
+  if (argc >= 2 && strcmp(argv[1], "phone") == 0) {
+    return runPhoneCommand(argc, argv);
+  }
+
   QApplication::setApplicationName(QStringLiteral("%1 Core").arg(kAppName));
   QApplication app(argc, argv);
 
@@ -143,6 +150,12 @@ int main(int argc, char **argv)
   deskflow::sharedmonitor::setStateListener([](const std::string &state) {
     ipcSendToClient(QStringLiteral("sharedMonitor"), QString::fromStdString(state));
   });
+  if (auto *phone = deskflow::phone::PhoneLink::instance()) {
+    phone->setStateListener([](deskflow::core::PhoneState state) {
+      const auto metaEnum = QMetaEnum::fromType<deskflow::core::PhoneState>();
+      ipcSendToClient(QStringLiteral("phone"), metaEnum.valueToKey(static_cast<int>(state)));
+    });
+  }
 
   QThread coreThread;
   QObject::connect(&coreThread, &QThread::finished, &app, &QApplication::quit);
