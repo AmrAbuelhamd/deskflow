@@ -10,6 +10,7 @@ import android.content.Context;
 import android.hardware.input.InputManager;
 import android.os.SystemClock;
 import android.view.InputDevice;
+import android.view.KeyEvent;
 
 import java.io.IOException;
 import java.lang.reflect.Constructor;
@@ -31,11 +32,12 @@ final class LayoutKeyboard {
   private static final byte LEFT_SHIFT = 0x02;
   private static final byte RIGHT_ALT = 0x40;
 
+  private final int product;
   private final Uhid device;
 
   LayoutKeyboard(Context context, String layout, int index) throws ReflectiveOperationException, IOException {
     InputManager manager = (InputManager) context.getSystemService(Context.INPUT_SERVICE);
-    int product = FIRST_PRODUCT + index;
+    product = FIRST_PRODUCT + index;
 
     // before it's plugged in, so that Android opens it with this layout
     Class<?> identifierClass = Class.forName("android.hardware.input.InputDeviceIdentifier");
@@ -45,12 +47,19 @@ final class LayoutKeyboard {
         .invoke(manager, constructor.newInstance("", Uhid.VENDOR, product), layout);
 
     device = new Uhid("Deskflow keyboard", product, DESCRIPTOR);
-    for (long end = SystemClock.uptimeMillis() + WAIT_MS; !isThere(product); SystemClock.sleep(10)) {
+    for (long end = SystemClock.uptimeMillis() + WAIT_MS; find() == null; SystemClock.sleep(10)) {
       if (SystemClock.uptimeMillis() > end) {
         throw new IOException("Android didn't take the keyboard");
       }
     }
     SystemClock.sleep(SETTLE_MS); // until the app in front has heard of it too
+  }
+
+  /** Whether the key types this letter. Since Android 14, the phone picks the layout of a keyboard itself. */
+  boolean types(Layouts.Key key, int letter) {
+    InputDevice found = find();
+    int meta = (key.shift ? KeyEvent.META_SHIFT_ON : 0) | (key.altGr ? KeyEvent.META_ALT_RIGHT_ON : 0);
+    return found != null && found.getKeyCharacterMap().get(key.keyCode, meta) == letter;
   }
 
   void press(Layouts.Key key) throws IOException {
@@ -68,13 +77,13 @@ final class LayoutKeyboard {
     device.send(new byte[1 + (0x64 - 0x04) / 8]);
   }
 
-  private static boolean isThere(int product) {
+  private InputDevice find() {
     for (int id : InputDevice.getDeviceIds()) {
-      InputDevice device = InputDevice.getDevice(id);
-      if (device != null && device.getVendorId() == Uhid.VENDOR && device.getProductId() == product) {
-        return true;
+      InputDevice found = InputDevice.getDevice(id);
+      if (found != null && found.getVendorId() == Uhid.VENDOR && found.getProductId() == product) {
+        return found;
       }
     }
-    return false;
+    return null;
   }
 }

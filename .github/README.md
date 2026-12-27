@@ -73,7 +73,7 @@ How it works there:
 
 **Testing apps on the same phone:** `deskflow-core phone off` makes Deskflow leave the phone alone, and `deskflow-core phone on` ends that. If you forget to, it ends by itself after two hours; `deskflow-core phone off 30` makes it 30 minutes. The other computers stay connected. On a Mac, the command is in `/Applications/Deskflow.app/Contents/MacOS`.
 
-Tested with a Mac as the server and a phone with Android 13. It needs Android 10 or later.
+Tested with a Mac as the server, on a phone with Android 13 and in emulators with Android 14 and 17. It needs Android 10 or later. From Android 14 on, letters of other languages than English are pasted one at a time, so typing them is slower.
 
 ## Updating
 

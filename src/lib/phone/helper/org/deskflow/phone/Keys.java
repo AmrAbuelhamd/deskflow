@@ -88,7 +88,7 @@ final class Keys {
       Layouts.Key found = layouts.find(letter, language);
       if (found != null && shortcut) {
         key.keyCode = found.keyCode;
-      } else if (found == null || !type(found, key)) {
+      } else if (found == null || !type(found, letter, key)) {
         waitForOthers(null);
         hold(0);
         clipboard.paste(new String(Character.toChars(letter)), injector);
@@ -156,13 +156,16 @@ final class Keys {
     }
   }
 
-  private boolean type(Layouts.Key found, Held key) {
+  private boolean type(Layouts.Key found, int letter, Held key) {
     try {
       hold(0);
       LayoutKeyboard keyboard = keyboards.get(found.layout);
       if (keyboard == null) {
         keyboard = new LayoutKeyboard(context, found.layout, keyboards.size());
         keyboards.put(found.layout, keyboard);
+      }
+      if (!keyboard.types(found, letter)) {
+        return false;
       }
       waitForOthers(keyboard);
       keyboard.press(found);
