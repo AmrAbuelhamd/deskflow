@@ -10,6 +10,7 @@
 
 #include <QDebug>
 #include <QNetworkInterface>
+#include <QRegularExpression>
 #include <QSocketNotifier>
 #include <QTimer>
 #include <QtEndian>
@@ -97,9 +98,11 @@ QString CableName::name() const
 QString CableName::fromHostName(const QString &hostName)
 {
   static const auto suffix = QStringLiteral("-cable");
-  if (hostName.isEmpty())
+  static const QRegularExpression clashNumber(QStringLiteral("-([2-9]|[1-9][0-9])$"));
+  const auto base = QString(hostName).remove(clashNumber);
+  if (base.isEmpty())
     return {};
-  return hostName.left(kMaxLabelLength - suffix.size()) + suffix + QStringLiteral(".local");
+  return base.left(kMaxLabelLength - suffix.size()) + suffix + QStringLiteral(".local");
 }
 
 void CableName::update()

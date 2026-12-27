@@ -80,7 +80,7 @@ Tested with a Mac as the server, on a phone with Android 13 and in emulators wit
 
 A Mac that has both a network cable and Wi-Fi answers to its name, such as `MyMac.local`, on both. Another computer that looks the name up gets either of them, so its connection may go over Wi-Fi.
 
-While Deskflow runs on the Mac as the server, the Mac also has a second name: its own with `-cable` added, such as `MyMac-cable.local`. Only the cable answers to it, and it stays the same when the router hands out new addresses.
+While Deskflow runs on the Mac as the server, the Mac also has a second name: its own with `-cable` added, such as `MyMac-cable.local`. Only the cable answers to it, and it stays the same when the router hands out new addresses, or when macOS changes `MyMac` to `MyMac-2` because another device has that name.
 
 1. Start Deskflow on the Mac. If macOS asks whether Deskflow may find devices on your local network, click **Allow**. Deskflow's window then shows the **Cable-only name**.
 2. On the other computer, enter that name in Deskflow under **Connect to**.

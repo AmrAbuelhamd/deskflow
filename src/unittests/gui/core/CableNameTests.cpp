@@ -40,6 +40,12 @@ void CableNameTests::nameFromHostName()
   QCOMPARE(CableName::fromHostName(QStringLiteral("MyMac")), QStringLiteral("MyMac-cable.local"));
   QCOMPARE(CableName::fromHostName(QString()), QString());
 
+  // macOS puts these numbers behind the name after a clash, the others are part of it
+  QCOMPARE(CableName::fromHostName(QStringLiteral("MyMac-2")), QStringLiteral("MyMac-cable.local"));
+  QCOMPARE(CableName::fromHostName(QStringLiteral("MyMac-12")), QStringLiteral("MyMac-cable.local"));
+  QCOMPARE(CableName::fromHostName(QStringLiteral("MyMac-1")), QStringLiteral("MyMac-1-cable.local"));
+  QCOMPARE(CableName::fromHostName(QStringLiteral("MyMac-2026")), QStringLiteral("MyMac-2026-cable.local"));
+
   // the part before ".local" can have up to 63 characters
   const auto longest = CableName::fromHostName(QString(63, QLatin1Char('a')));
   QCOMPARE(longest, QString(57, QLatin1Char('a')) + QStringLiteral("-cable.local"));
