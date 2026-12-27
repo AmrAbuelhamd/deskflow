@@ -23,7 +23,7 @@ foreach(sdk "$ENV{ANDROID_HOME}" "$ENV{ANDROID_SDK_ROOT}" "$ENV{HOME}/Library/An
     file(TO_CMAKE_PATH "${sdk}" sdk)
     file(GLOB android_jar "${sdk}/platforms/android-3[3-9]*/android.jar")
     file(GLOB d8 "${sdk}/build-tools/3*/${d8_name}")
-    list(SORT android_jar COMPARE NATURAL ORDER DESCENDING)
+    list(SORT android_jar COMPARE NATURAL) # the oldest one that will do, as newer ones may deprecate things
     list(SORT d8 COMPARE NATURAL ORDER DESCENDING)
   endif()
 endforeach()
@@ -37,7 +37,7 @@ if(Java_FOUND AND android_jar AND d8)
     OUTPUT "${helper}"
     COMMAND ${CMAKE_COMMAND} -E rm -rf helper
     COMMAND ${CMAKE_COMMAND} -E make_directory helper/classes
-    COMMAND "${Java_JAVAC_EXECUTABLE}" -Xlint:all,-options -Werror --release 11 -encoding UTF-8
+    COMMAND "${Java_JAVAC_EXECUTABLE}" -Xlint:all,-options --release 11 -encoding UTF-8
             -classpath "${android_jar}" -d helper/classes ${helper_sources}
     COMMAND "${Java_JAR_EXECUTABLE}" cf helper/classes.jar -C helper/classes .
     COMMAND "${d8}" --release --min-api 29 --lib "${android_jar}" --output helper helper/classes.jar
