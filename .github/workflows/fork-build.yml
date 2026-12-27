@@ -130,6 +130,12 @@ jobs:
           qt-version: ${{ matrix.target.os == 'macos' && needs.settings.outputs.qt-macos || needs.settings.outputs.qt-windows }}
           vcpkg-triplet: ${{ matrix.target.vcpkg-triplet }}
 
+      - name: Install Java # builds the phone's helper; the runners' own one can be as old as 8
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
       - name: Check for a signing certificate
         id: sign
         if: runner.os == 'macOS'
