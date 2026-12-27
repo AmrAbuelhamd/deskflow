@@ -75,8 +75,9 @@ void CableNameTests::announcesAndFollowsChanges()
   QCOMPARE(cable.name(), name);
   QCOMPARE(changes.count(), 3);
 
-  // the computer got another name
+  // the computer got another name, and then another address before the first one was announced
   const auto newName = CableName::fromHostName(QStringLiteral("renamed%1").arg(QCoreApplication::applicationPid()));
+  cable.announce(newName, {first, ipv6});
   cable.announce(newName, {second, ipv6});
   QTRY_COMPARE(cable.name(), newName);
   QTRY_COMPARE(lookUp(newName), QStringList({QStringLiteral("192.0.2.2"), QStringLiteral("2001:db8::1")}));

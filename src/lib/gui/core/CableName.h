@@ -101,6 +101,15 @@ private:
   DNSServiceErrorType open();
   void close();
   DNSServiceErrorType add(const CableAddress &address);
+
+  /**
+   * @brief Announce the next address that isn't yet, unless macOS still has to answer the one before
+   *
+   * While macOS asks the user whether the app may use the local network, the records wait. As far as its published
+   * source shows, it can only tell one waiting record per connection apart: with more, an old address might stay later.
+   */
+  DNSServiceErrorType addNext();
+
   void readReplies();
   void fail(DNSServiceErrorType error);
   void reportName();
@@ -112,10 +121,12 @@ private:
   QString m_name;
   QString m_reportedName;
   bool m_isCableOut = true;
+  QList<CableAddress> m_addresses;   ///< What the name should lead to
   DNSServiceRef m_service = nullptr; ///< Connection to macOS's name service; closing it takes its records away
   QSocketNotifier *m_replies = nullptr;
   std::vector<Record> m_records;
-  bool m_isAnnounced = false;
+  bool m_isWaiting = false;   ///< For macOS's answer to the last record
+  bool m_isAnnounced = false; ///< All addresses have been, at least the first ones
   DNSServiceErrorType m_replyError = kDNSServiceErr_NoError;
   DNSServiceErrorType m_loggedError = kDNSServiceErr_NoError;
   QDeadlineTimer m_retryAfter; ///< Has expired unless something failed

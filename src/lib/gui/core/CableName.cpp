@@ -115,30 +115,41 @@ void CableName::announce(const QString &name, const QList<CableAddress> &address
     return;
   }
 
-  if (name != m_name) {
+  // a record can't be taken back before macOS has answered it, so then all of them start again
+  if (name != m_name || (m_isWaiting && !addresses.contains(m_records.back().address)))
     close();
-    m_name = name;
-  }
+  m_name = name;
+  m_addresses = addresses;
 
   // only what changed is replaced, so the addresses that stay can be looked up all the time
-  std::erase_if(m_records, [this, &addresses](const Record &record) {
-    if (addresses.contains(record.address))
+  std::erase_if(m_records, [this](const Record &record) {
+    if (m_addresses.contains(record.address))
       return false;
     DNSServiceRemoveRecord(m_service, record.ref, 0);
     return true;
   });
 
-  auto error = m_service ? kDNSServiceErr_NoError : open();
-  for (const auto &address : addresses) {
-    if (error != kDNSServiceErr_NoError)
-      break;
-    if (std::ranges::find(m_records, address, &Record::address) == m_records.end())
-      error = add(address);
-  }
-
-  if (error != kDNSServiceErr_NoError)
+  if (const auto error = addNext(); error != kDNSServiceErr_NoError)
     fail(error);
   reportName();
+}
+
+DNSServiceErrorType CableName::addNext()
+{
+  if (m_isWaiting)
+    return kDNSServiceErr_NoError;
+
+  const auto next = std::ranges::find_if(m_addresses, [this](const CableAddress &address) {
+    return std::ranges::find(m_records, address, &Record::address) == m_records.end();
+  });
+  if (next == m_addresses.end())
+    return kDNSServiceErr_NoError;
+
+  if (!m_service) {
+    if (const auto error = open(); error != kDNSServiceErr_NoError)
+      return error;
+  }
+  return add(*next);
 }
 
 DNSServiceErrorType CableName::open()
@@ -156,6 +167,7 @@ DNSServiceErrorType CableName::open()
 void CableName::close()
 {
   m_records.clear();
+  m_isWaiting = false;
   m_isAnnounced = false;
   m_replyError = kDNSServiceErr_NoError;
   if (m_replies) {
@@ -181,8 +193,10 @@ DNSServiceErrorType CableName::add(const CableAddress &address)
       isIPv6 ? kDNSServiceType_AAAA : kDNSServiceType_A, kDNSServiceClass_IN, isIPv6 ? sizeof(ipv6) : sizeof(ipv4),
       isIPv6 ? static_cast<const void *>(&ipv6) : &ipv4, kTimeToLive, &CableName::handleReply, this
   );
-  if (error == kDNSServiceErr_NoError)
+  if (error == kDNSServiceErr_NoError) {
     m_records.push_back(record);
+    m_isWaiting = true;
+  }
   return error;
 }
 
@@ -191,17 +205,20 @@ void CableName::readReplies()
   auto error = DNSServiceProcessResult(m_service);
   if (error == kDNSServiceErr_NoError)
     error = m_replyError;
+  if (error == kDNSServiceErr_NoError)
+    error = addNext();
   if (error != kDNSServiceErr_NoError)
     fail(error);
+  else if (!m_isWaiting)
+    m_isAnnounced = true;
   reportName();
 }
 
 void CableName::handleReply(DNSServiceRef, DNSRecordRef, DNSServiceFlags, DNSServiceErrorType error, void *context)
 {
   auto *self = static_cast<CableName *>(context);
-  if (error == kDNSServiceErr_NoError)
-    self->m_isAnnounced = true;
-  else
+  self->m_isWaiting = false;
+  if (error != kDNSServiceErr_NoError)
     self->m_replyError = error;
 }
 
