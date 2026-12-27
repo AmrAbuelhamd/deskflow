@@ -202,6 +202,15 @@ public:
   void sendConnectedClientsIpc() const;
   size_t getMaximumClipboardSizeBytes() const;
 
+  //! Get the sequence number of the last switch between computers
+  /*!
+  What clipboard events carry now, see IClient::enter().
+  */
+  uint32_t getSeqNum() const
+  {
+    return m_seqNum;
+  }
+
   //@}
 
 private:

@@ -26,6 +26,15 @@ public:
   //! @name manipulators
   //@{
 
+  //! Disconnect
+  /*!
+  Ask the client to disconnect, using \p msg as the reason.  The primary never is.
+  */
+  virtual void close(const char *msg) const
+  {
+    (void)msg;
+  }
+
   //! Save cursor position
   /*!
   Save the position of the cursor when jumping from client.

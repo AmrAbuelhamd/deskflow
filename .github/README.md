@@ -5,6 +5,7 @@ A fork of [Deskflow](https://github.com/deskflow/deskflow), the free and open-so
 - **Copy and paste files between computers.** Copy files or folders in Finder and paste them in Explorer, or the other way round, with the usual ⌘C/Ctrl+C and ⌘V/Ctrl+V. Copying sends only names and sizes; the content moves when you paste, over its own encrypted connection, so the pointer never waits for it.
 - **No pointer freeze after copying something big.** A large clipboard, such as a big image, is sent in the background instead of holding up the keyboard and mouse.
 - **One monitor for both computers.** For a monitor cabled to both, the computer it doesn't show stops using it, so that computer's pointer and windows don't disappear onto it. A menu item switches the monitor between the computers. See [Sharing a monitor](#sharing-a-monitor).
+- **An Android phone as one more screen.** Move the pointer onto a phone that's plugged into the server, and click, type, copy and paste there. It works over USB, with no app on the phone. See [Using an Android phone](#using-an-android-phone).
 
 Everything else works as in Deskflow; see [Deskflow's README](https://github.com/deskflow/deskflow#readme) for setting it up.
 
@@ -51,6 +52,28 @@ To turn it on:
 2. On both computers, open **Preferences** and check **Stop using a shared monitor while it shows the other computer**.
 
 It's made for a Mac with Apple silicon as the server and a Windows PC as the client. The Mac's input is taken to be the monitor's DisplayPort input, or its USB-C input if it has no DisplayPort. If that's wrong, set `sharedMonitorInput` and `sharedMonitorOtherInput` under `[core]` in Deskflow's settings file to the VCP 0x60 values of the two inputs, for example `0x11` for HDMI-1.
+
+## Using an Android phone
+
+The pointer moves onto a phone plugged into the server as it does onto another computer, and the server's keyboard types there. Text copied on the phone can be pasted on the computers, and the other way round.
+
+Nothing is installed on the phone. Deskflow copies a small helper to it through the cable and starts it, and both are gone from the phone when Deskflow stops, the cable is pulled out or the phone is switched off in the menu.
+
+To set it up:
+
+1. The server needs Android's `adb`, which comes with Android Studio or the [platform tools](https://developer.android.com/tools/releases/platform-tools).
+2. On the phone, turn on **USB debugging** in the developer options. Plug it into the server and allow debugging when the phone asks.
+3. In Deskflow's menu, in the menu bar or the tray, check **Use the phone**. The phone becomes a screen beside the server's. To move it to another side, use **Configure Server**.
+
+How it works there:
+
+- A click is a tap, and dragging is a swipe. A right click goes back, and a middle click goes to the home screen.
+- Command and Ctrl both work as Ctrl, so ⌘C and Ctrl+C both copy.
+- Only text is copied to and from the phone.
+
+**Testing apps on the same phone:** `deskflow-core phone off` makes Deskflow leave the phone alone, and `deskflow-core phone on` ends that. If you forget to, it ends by itself after two hours; `deskflow-core phone off 30` makes it 30 minutes. The other computers stay connected. On a Mac, the command is in `/Applications/Deskflow.app/Contents/MacOS`.
+
+Tested with a Mac as the server and a phone with Android 13. It needs Android 10 or later.
 
 ## Updating
 

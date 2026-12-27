@@ -165,6 +165,9 @@ private:
   void serverClientsChanged(const QStringList &clients);
   void sharedMonitorChanged(const QString &state);
   void updateSharedMonitorAction();
+  void switchPhone(bool on);
+  void phoneStateChanged(deskflow::core::PhoneState state);
+  void updatePhoneActions();
 
   inline static const auto m_guiSocketName = QStringLiteral("deskflow-gui");
   inline static const auto m_nameRegEx = QRegularExpression(QStringLiteral("^[\\w\\-_\\.]{0,255}$"));
@@ -207,6 +210,9 @@ private:
   QAction *m_actionShowHelp = nullptr;
   QAction *m_actionSharedMonitor = nullptr;
   QString m_sharedMonitorState = QStringLiteral("none"); // as the core reports it
+  QAction *m_actionPhone = nullptr;
+  QAction *m_actionPhoneState = nullptr; // only says it
+  deskflow::core::PhoneState m_phoneState = deskflow::core::PhoneState::None;
 
   // Network monitoring
   NetworkMonitor *m_networkMonitor = nullptr;

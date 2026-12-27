@@ -39,6 +39,9 @@ class ISocketFactory;
 namespace deskflow {
 class ServerArgs;
 }
+namespace deskflow::phone {
+class PhoneLink;
+}
 
 class ServerApp : public App
 {
@@ -46,7 +49,7 @@ class ServerApp : public App
 
 public:
   explicit ServerApp(IEventQueue *events, const QString &processName = QString());
-  ~ServerApp() override = default;
+  ~ServerApp() override;
 
   //
   // IApp overrides
@@ -70,6 +73,7 @@ public:
   void forceReconnect();
   void resetServer();
   void handleClientConnected(const Event &e, ClientListener *listener);
+  void handlePhoneConnected(const Event &e);
   void closeServer(Server *server);
   void stopRetryTimer();
   void closeClientListener(ClientListener *listen);
@@ -117,4 +121,5 @@ private:
   NetworkAddress *m_deskflowAddress = nullptr;
   std::string m_name;
   std::shared_ptr<deskflow::server::Config> m_config;
+  std::unique_ptr<deskflow::phone::PhoneLink> m_phone;
 };

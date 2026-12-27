@@ -110,6 +110,18 @@ enum class EventTypes : uint32_t
   */
   ClientProxyDisconnected,
 
+  /// The phone on the USB cable can be used. The target is the PhoneLink, the data object a PhoneScreen.
+  PhoneConnected,
+
+  /// The size of the phone's screen has changed, as it's been turned. The data object is a PhoneScreen.
+  PhoneTurned,
+
+  /// Text was copied on the phone. The data object is a PhoneText.
+  PhoneCopied,
+
+  /// The phone can't be used any more
+  PhoneDisconnected,
+
   /** This event is sent when the client has correctly responded to the hello message.
       The target is this.
   */

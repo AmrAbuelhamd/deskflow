@@ -474,6 +474,7 @@ void CoreProcess::start(std::optional<ProcessMode> processModeOption)
             qDebug("connected to core ipc server");
             // what the shared monitor shows, in case the core said so before this connected
             client->sendCommand(QStringLiteral("sharedMonitorQuery"));
+            client->sendCommand(QStringLiteral("phoneQuery"));
           });
           connect(m_coreIpcClient, &ipc::CoreIpcClient::connectionFailed, this, [] {
             qWarning("failed to establish core ipc connection");
@@ -626,6 +627,7 @@ void CoreProcess::setProcessState(ProcessState state)
   Q_EMIT processStateChanged(state);
   if (state == ProcessState::Stopped) {
     Q_EMIT sharedMonitorChanged(QStringLiteral("none"));
+    Q_EMIT phoneStateChanged(PhoneState::None);
   }
 }
 
@@ -638,6 +640,14 @@ void CoreProcess::switchSharedMonitor(bool toThisComputer)
   m_coreIpcClient->sendCommand(
       QStringLiteral("sharedMonitorSwitch"), toThisComputer ? QStringLiteral("here") : QStringLiteral("other")
   );
+}
+
+void CoreProcess::switchPhone(bool on)
+{
+  // if it isn't connected, the core reads the setting when it starts
+  if (m_coreIpcClient && m_coreIpcClient->isConnected()) {
+    m_coreIpcClient->sendCommand(QStringLiteral("phoneSwitch"), on ? QStringLiteral("on") : QStringLiteral("off"));
+  }
 }
 
 void CoreProcess::onCoreIpcMessageReceived(const QString &command, const QString &args)
@@ -653,6 +663,12 @@ void CoreProcess::onCoreIpcMessageReceived(const QString &command, const QString
     setConnectionState(state);
   } else if (command == "sharedMonitor") {
     Q_EMIT sharedMonitorChanged(args);
+  } else if (command == "phone") {
+    bool ok = false;
+    const auto state = QMetaEnum::fromType<PhoneState>().keyToValue(args.toUtf8().constData(), &ok);
+    if (ok) {
+      Q_EMIT phoneStateChanged(static_cast<PhoneState>(state));
+    }
   } else if (command == "connectedClients") {
     const auto clients = args.isEmpty() ? QStringList() : args.split(",");
     Q_EMIT connectedClientsChanged(clients);

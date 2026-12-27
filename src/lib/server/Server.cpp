@@ -21,7 +21,6 @@
 #include "deskflow/ipc/CoreIpc.h"
 #include "net/TCPSocket.h"
 #include "server/ClientListener.h"
-#include "server/ClientProxy.h"
 #include "server/ClientProxyUnknown.h"
 #include "server/PrimaryClient.h"
 
@@ -2017,9 +2016,7 @@ void Server::closeClient(BaseClientProxy *client, const char *msg)
   LOG_INFO("disconnecting client \"%s\"", getName(client).c_str());
 
   // send message
-  // FIXME -- avoid type cast (kinda hard, though)
-  auto clientProxy = static_cast<ClientProxy *>(client);
-  clientProxy->close(msg);
+  client->close(msg);
 
   // install timer.  wait timeout seconds for client to close.
   double timeout = 5.0;

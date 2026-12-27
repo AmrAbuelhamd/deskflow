@@ -583,6 +583,22 @@ Do you want to connect to the server?
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>&amp;Use the phone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Phone: connected over USB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Phone: not connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Phone: Android&apos;s adb tool wasn&apos;t found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>View &amp;Help</source>
         <translation type="unfinished">도움말 보기(&amp;H)</translation>
     </message>
@@ -643,6 +659,10 @@ Do you want to connect to the server?
 A bound IP is now invalid, you may need to restart the server.</source>
         <translation>
 연결된 IP가 이제 유효하지 않습니다. 서버를 재시작해야 합니다.</translation>
+    </message>
+    <message>
+        <source>Phone: off for a while</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>&amp;File</source>

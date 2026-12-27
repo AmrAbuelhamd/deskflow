@@ -53,4 +53,16 @@ enum class ConnectionRefusal
 };
 Q_ENUM_NS(ConnectionRefusal)
 
+/// An Android phone on a USB cable, used as a screen of the server
+enum class PhoneState
+{
+  None,    ///< No server is running, or the phone isn't in its layout
+  Off,     ///< Switched off
+  Paused,  ///< Left alone for a while
+  NoAdb,   ///< Android's adb tool isn't installed
+  Waiting, ///< For the phone to be plugged in
+  Connected
+};
+Q_ENUM_NS(PhoneState)
+
 } // namespace deskflow::core

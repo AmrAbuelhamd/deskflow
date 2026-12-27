@@ -1,0 +1,187 @@
+/*
+ * Deskflow -- mouse and keyboard sharing utility
+ * SPDX-FileCopyrightText: (C) 2026 Amr Mohamed
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
+ */
+
+#include "PhoneLinkTests.h"
+
+#include "../deskflow/MockEventQueue.h"
+#include "phone/Helper.h"
+#include "phone/PhoneLink.h"
+#include "phone/PhoneMessages.h"
+
+#include <QDir>
+#include <QFile>
+
+#include <atomic>
+#include <mutex>
+#include <string>
+
+using namespace deskflow::phone;
+using namespace std::chrono_literals;
+using State = PhoneLink::State;
+
+namespace {
+
+// Stands in for adb and the phone: takes the helper, says how big the screen is and that "hi" was
+// copied, then writes down what it's told until the computer hangs up, or a file says it's unplugged
+const auto kAdb = QStringLiteral(R"sh(#!/bin/sh
+cd "$(dirname "$0")"
+head -c %1 > helper
+printf '\001\000\000\000\010\000\000\001\211\000\000\003\123'
+printf '\002\000\000\000\002hi'
+if [ -e unplugged ]; then rm unplugged; exit 1; fi
+cat > told
+echo stopped > stopped
+)sh");
+
+class Events : public MockEventQueue
+{
+public:
+  void addEvent(Event &&event) override
+  {
+    std::scoped_lock lock{m_mutex};
+    if (event.getType() == EventTypes::PhoneConnected) {
+      const auto size = static_cast<const PhoneScreen *>(event.getDataObject())->size;
+      m_seen.append(QStringLiteral("connected %1x%2").arg(size.width()).arg(size.height()));
+    } else if (event.getType() == EventTypes::PhoneCopied) {
+      m_seen.append("copied " + QString::fromStdString(static_cast<const PhoneText *>(event.getDataObject())->text));
+    } else if (event.getType() == EventTypes::PhoneDisconnected) {
+      m_seen.append("disconnected");
+    }
+    Event::deleteData(event);
+  }
+
+  QStringList take()
+  {
+    std::scoped_lock lock{m_mutex};
+    return std::exchange(m_seen, {});
+  }
+
+  qsizetype count() const
+  {
+    std::scoped_lock lock{m_mutex};
+    return m_seen.size();
+  }
+
+private:
+  mutable std::mutex m_mutex;
+  QStringList m_seen;
+};
+
+const QStringList kConnected = {"connected 393x851", "copied hi"};
+
+} // namespace
+
+QByteArray PhoneLinkTests::phoneFile(const char *name) const
+{
+  QFile file(m_sdk->filePath(QStringLiteral("platform-tools/") + name));
+  return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+void PhoneLinkTests::initTestCase()
+{
+  m_arch.init();
+  m_log.setFilter(LogLevel::Level::Debug);
+#if defined(Q_OS_WIN)
+  QSKIP("the stand-in for adb is a shell script");
+#endif
+  if (!isSupported()) {
+    QSKIP("built without the phone's helper");
+  }
+}
+
+void PhoneLinkTests::init()
+{
+  m_sdk = std::make_unique<QTemporaryDir>();
+  QVERIFY(QDir(m_sdk->path()).mkdir("platform-tools"));
+  QFile adb(m_sdk->filePath("platform-tools/adb"));
+  QVERIFY(adb.open(QIODevice::WriteOnly));
+  adb.write(kAdb.arg(kHelperSize).toUtf8());
+  adb.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+  qputenv("ANDROID_HOME", m_sdk->path().toUtf8());
+}
+
+void PhoneLinkTests::sendsAndReceives()
+{
+  Events events;
+  PhoneLink link(&events);
+  link.send(leaveMessage()); // goes nowhere
+  link.start(true);
+  QTRY_COMPARE(events.count(), 2);
+  QCOMPARE(events.take(), kConnected);
+  QCOMPARE(phoneFile("helper"), QByteArray(reinterpret_cast<const char *>(kHelper), kHelperSize));
+
+  link.send(enterMessage(0, 0));
+  link.send(moveMessage(1, 1));
+  link.stop();
+
+  // the phone was told everything and is done by the time stop() returns
+  QCOMPARE(events.take(), QStringList{"disconnected"});
+  QCOMPARE(phoneFile("told"), enterMessage(0, 0) + moveMessage(1, 1));
+  QCOMPARE(phoneFile("stopped"), "stopped\n");
+}
+
+void PhoneLinkTests::comesBackAfterTheCableWasOut()
+{
+  QFile unplugged(m_sdk->filePath("platform-tools/unplugged"));
+  QVERIFY(unplugged.open(QIODevice::WriteOnly));
+
+  Events events;
+  PhoneLink link(&events);
+  link.start(true);
+  QTRY_COMPARE(events.count(), 5);
+  QCOMPARE(events.take(), kConnected + QStringList{"disconnected"} + kConnected);
+}
+
+void PhoneLinkTests::leavesThePhoneAloneForAWhile()
+{
+  Events events;
+  PhoneLink link(&events);
+  std::atomic<State> state = State::None;
+  link.setStateListener([&state](State now) { state = now; });
+  QCOMPARE(PhoneLink::instance(), &link);
+
+  link.start(true);
+  QTRY_COMPARE(state.load(), State::Connected);
+  link.pause(1min);
+  QTRY_COMPARE(state.load(), State::Paused);
+  QCOMPARE(phoneFile("stopped"), "stopped\n");
+
+  // it lasts even when the server starts again, e.g. after a sleep
+  link.stop();
+  QTRY_COMPARE(state.load(), State::None);
+  link.start(true);
+  QTRY_COMPARE(state.load(), State::Paused);
+
+  link.resume();
+  QTRY_COMPARE(state.load(), State::Connected);
+}
+
+void PhoneLinkTests::switchesOnAndOff()
+{
+  Events events;
+  PhoneLink link(&events);
+  std::atomic<State> state = State::None;
+  std::atomic<int> reports = 0;
+  link.setStateListener([&state, &reports](State now) {
+    state = now;
+    ++reports;
+  });
+
+  link.start(false);
+  QTRY_COMPARE(state.load(), State::Off);
+  link.resume(); // only ends a pause
+  link.reportState();
+  QTRY_COMPARE(reports.load(), 2);
+  QCOMPARE(state.load(), State::Off);
+
+  link.pause(1min);
+  link.switchOn(true); // the user's word counts more
+  QTRY_COMPARE(state.load(), State::Connected);
+  link.switchOn(false);
+  QTRY_COMPARE(state.load(), State::Off);
+}
+
+QTEST_GUILESS_MAIN(PhoneLinkTests)

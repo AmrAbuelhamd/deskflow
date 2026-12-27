@@ -611,6 +611,22 @@ Vuoi connetterti al server?
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>&amp;Use the phone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Phone: connected over USB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Phone: not connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Phone: Android&apos;s adb tool wasn&apos;t found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Invalid Computer Name</source>
         <translation type="unfinished"></translation>
     </message>
@@ -671,6 +687,10 @@ Vuoi connetterti al server?
 A bound IP is now invalid, you may need to restart the server.</source>
         <translation type="unfinished">
 L&apos;indirizzo IP associato non è più valido, potrebbe essere necessario riavviare il server.</translation>
+    </message>
+    <message>
+        <source>Phone: off for a while</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>&amp;File</source>

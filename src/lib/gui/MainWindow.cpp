@@ -30,6 +30,7 @@
 #include "gui/ipc/DaemonIpcClient.h"
 #include "gui/widgets/LogDock.h"
 #include "net/FingerprintDatabase.h"
+#include "phone/PhoneLink.h"
 #include "widgets/StatusBar.h"
 
 #include <QCheckBox>
@@ -81,6 +82,8 @@ MainWindow::MainWindow()
       m_actionStopCore{new QAction(this)},
       m_actionShowHelp{new QAction(this)},
       m_actionSharedMonitor{new QAction(this)},
+      m_actionPhone{new QAction(this)},
+      m_actionPhoneState{new QAction(this)},
       m_networkMonitor{new NetworkMonitor(this)}
 {
   ui->setupUi(this);
@@ -276,6 +279,10 @@ void MainWindow::connectSlots()
     m_coreProcess.switchSharedMonitor(m_sharedMonitorState == QStringLiteral("other"));
   });
 
+  m_actionPhone->setCheckable(true);
+  m_actionPhoneState->setEnabled(false);
+  connect(m_actionPhone, &QAction::triggered, this, &MainWindow::switchPhone);
+
   // Mac os tray will only show a menu
   if (!deskflow::platform::isMac())
     connect(m_trayIcon, &QSystemTrayIcon::activated, this, &MainWindow::trayIconActivated);
@@ -287,6 +294,7 @@ void MainWindow::connectSlots()
   connect(&m_coreProcess, &CoreProcess::peerFingerprint, this, &MainWindow::handlePeerFingerprint);
   connect(&m_coreProcess, &CoreProcess::missingKeyboardLayouts, this, &MainWindow::handleMissingKeyboardLayouts);
   connect(&m_coreProcess, &CoreProcess::sharedMonitorChanged, this, &MainWindow::sharedMonitorChanged);
+  connect(&m_coreProcess, &CoreProcess::phoneStateChanged, this, &MainWindow::phoneStateChanged);
 
   if (Settings::value(Settings::Gui::AutoStartCore).toBool()) {
     connect(ui->btnToggleCore, &QPushButton::clicked, m_actionStopCore, &QAction::trigger, Qt::UniqueConnection);
@@ -535,6 +543,7 @@ void MainWindow::updateModeControls()
   ui->clientOptions->setVisible(isClient);
   ui->lblNoMode->setVisible(!isServer && !isClient);
   toggleCanRunCore(canRunCore());
+  updatePhoneActions();
 
   ui->lblIpAddresses->setVisible(
       (isClient && !Settings::value(Settings::Core::Interface).toString().isEmpty()) || isServer
@@ -664,6 +673,8 @@ void MainWindow::createMenuBar()
   m_menuFile->addAction(m_actionRestartCore);
   m_menuFile->addAction(m_actionStopCore);
   m_menuFile->addAction(m_actionSharedMonitor);
+  m_menuFile->addAction(m_actionPhone);
+  m_menuFile->addAction(m_actionPhoneState);
   m_menuFile->addSeparator();
   m_menuFile->addAction(m_actionQuit);
 
@@ -687,8 +698,8 @@ void MainWindow::setupTrayIcon()
 {
   auto trayMenu = new QMenu(this);
   trayMenu->addActions(
-      {m_actionStartCore, m_actionRestartCore, m_actionStopCore, m_actionSharedMonitor, m_actionMinimize,
-       m_actionRestore, m_actionTrayQuit}
+      {m_actionStartCore, m_actionRestartCore, m_actionStopCore, m_actionSharedMonitor, m_actionPhone,
+       m_actionPhoneState, m_actionMinimize, m_actionRestore, m_actionTrayQuit}
   );
   trayMenu->insertSeparator(m_actionMinimize);
   trayMenu->insertSeparator(m_actionTrayQuit);
@@ -1063,6 +1074,53 @@ void MainWindow::updateSharedMonitorAction()
   );
 }
 
+void MainWindow::switchPhone(bool on)
+{
+  Settings::setValue(Settings::Server::Phone, on);
+  Settings::save();
+
+  if (const QString name = deskflow::phone::kScreenName; on && !m_serverConfig.computerExists(name)) {
+    // beside this computer, wherever there's room; it can be moved like any other
+    m_serverConfig.addClient(name);
+    m_serverConfig.commit();
+    if (m_coreProcess.isStarted()) {
+      m_coreProcess.restart();
+    }
+  } else {
+    m_coreProcess.switchPhone(on);
+  }
+  updatePhoneActions();
+}
+
+void MainWindow::phoneStateChanged(deskflow::core::PhoneState state)
+{
+  m_phoneState = state;
+  updatePhoneActions();
+}
+
+void MainWindow::updatePhoneActions()
+{
+  using enum deskflow::core::PhoneState;
+  const auto canUsePhone = deskflow::phone::isSupported() && m_coreProcess.mode() == Settings::CoreMode::Server;
+
+  m_actionPhone->setText(tr("&Use the phone"));
+  m_actionPhone->setVisible(canUsePhone);
+  m_actionPhone->setChecked(Settings::value(Settings::Server::Phone).toBool() && m_phoneState != Paused);
+
+  QString text;
+  if (m_phoneState == Connected) {
+    text = tr("Phone: connected over USB");
+  } else if (m_phoneState == Waiting) {
+    text = tr("Phone: not connected");
+  } else if (m_phoneState == Paused) {
+    text = tr("Phone: off for a while");
+  } else if (m_phoneState == NoAdb) {
+    text = tr("Phone: Android's adb tool wasn't found");
+  }
+  m_actionPhoneState->setText(text);
+  m_actionPhoneState->setVisible(canUsePhone && !text.isEmpty());
+}
+
 void MainWindow::updateText()
 {
   m_menuFile->setTitle(tr("&File"));
@@ -1084,6 +1142,7 @@ void MainWindow::updateText()
 
   m_actionShowHelp->setText(tr("View &Help"));
   updateSharedMonitorAction();
+  updatePhoneActions();
 
   //: start / restart core shortcut
   m_actionStartCore->setShortcut(QKeySequence(tr("Ctrl+S")));
@@ -1103,7 +1162,15 @@ void MainWindow::showConfigureServer(const QString &message)
 {
   ServerConfigDialog dialog(this, serverConfig());
   dialog.message(message);
-  if ((dialog.exec() == QDialog::Accepted) && m_coreProcess.isStarted()) {
+  if (dialog.exec() != QDialog::Accepted) {
+    return;
+  }
+  if (!m_serverConfig.computerExists(deskflow::phone::kScreenName)) {
+    // taken out of the layout, so it isn't wanted any more
+    Settings::setValue(Settings::Server::Phone, false);
+    updatePhoneActions();
+  }
+  if (m_coreProcess.isStarted()) {
     m_coreProcess.restart();
   }
 }

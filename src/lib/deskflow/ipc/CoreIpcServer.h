@@ -26,6 +26,7 @@ public:
 
 private:
   void processCommand(QLocalSocket *clientSocket, const QString &command, const QStringList &parts) override;
+  void processPhoneCommand(QLocalSocket *clientSocket, const QString &command, const QString &args);
 };
 
 } // namespace deskflow::core::ipc

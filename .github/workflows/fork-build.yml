@@ -154,7 +154,7 @@ jobs:
       - name: Configure
         env:
           APPLE_CODESIGN_DEV: ${{ steps.sign.outputs.enabled == 'true' && secrets.FORK_CODESIGN_ID || '' }}
-        run: cmake -Bbuild -DCMAKE_BUILD_TYPE=Release -DSKIP_BUILD_TESTS=ON -DCMAKE_COMPILE_WARNING_AS_ERROR=ON ${{ matrix.target.config-args }} ${{ steps.deps.outputs.vcpkg-cmake-config }} -DPACKAGE_VERSION_LABEL="${{ env.PACKAGE_LABEL }}"
+        run: cmake -Bbuild -DCMAKE_BUILD_TYPE=Release -DSKIP_BUILD_TESTS=ON -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DREQUIRE_PHONE_HELPER=ON ${{ matrix.target.config-args }} ${{ steps.deps.outputs.vcpkg-cmake-config }} -DPACKAGE_VERSION_LABEL="${{ env.PACKAGE_LABEL }}"
 
       - name: Build and package
         shell: bash

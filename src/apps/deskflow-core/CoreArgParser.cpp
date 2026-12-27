@@ -27,6 +27,7 @@ CoreArgParser::CoreArgParser(const QStringList &args)
 
   m_helpText = m_parser.helpText().replace("<executable_name>", kCoreBinName);
   m_helpText.replace("[options] coremode", "coremode [options]");
+  m_helpText.append(QStringLiteral("\nSee also: %1 phone\n").arg(kCoreBinName));
 
   m_singleInstance = !m_parser.isSet(CoreArgs::multiInstanceOption);
 }
