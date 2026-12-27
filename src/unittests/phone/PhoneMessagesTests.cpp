@@ -12,18 +12,18 @@ using namespace deskflow::phone;
 
 void PhoneMessagesTests::writesWhatThePhoneReads()
 {
-  QCOMPARE(enterMessage(0, 1).toHex(' '), "01 00 00 00 04 00 00 ff ff");
+  QCOMPARE(moveMessage(0, 1).toHex(' '), "01 00 00 00 04 00 00 ff ff");
+  QCOMPARE(moveMessage(0.5, -1).toHex(' '), "01 00 00 00 04 80 00 00 00");
   QCOMPARE(leaveMessage().toHex(' '), "02 00 00 00 00");
-  QCOMPARE(moveMessage(0.5, -1).toHex(' '), "03 00 00 00 04 80 00 00 00");
-  QCOMPARE(buttonMessage(1, true).toHex(' '), "04 00 00 00 02 01 01");
-  QCOMPARE(wheelMessage(0, -120).toHex(' '), "05 00 00 00 08 00 00 00 00 ff ff ff 88");
+  QCOMPARE(buttonMessage(1, true).toHex(' '), "03 00 00 00 02 01 01");
+  QCOMPARE(wheelMessage(0, -120).toHex(' '), "04 00 00 00 08 00 00 00 00 ff ff ff 88");
   QCOMPARE(
       keyDownMessage(3, {0, U'\u0439', 0x3000}, "ru").toHex(' '),
-      "06 00 00 00 10 00 03 00 00 00 00 00 00 04 39 00 00 30 00 72 75"
+      "05 00 00 00 10 00 03 00 00 00 00 00 00 04 39 00 00 30 00 72 75"
   );
-  QCOMPARE(keyRepeatMessage(3, 2).toHex(' '), "07 00 00 00 04 00 03 00 02");
-  QCOMPARE(keyUpMessage(3).toHex(' '), "08 00 00 00 02 00 03");
-  QCOMPARE(clipboardMessage("hi").toHex(' '), "09 00 00 00 02 68 69");
+  QCOMPARE(keyRepeatMessage(3, 2).toHex(' '), "06 00 00 00 04 00 03 00 02");
+  QCOMPARE(keyUpMessage(3).toHex(' '), "07 00 00 00 02 00 03");
+  QCOMPARE(clipboardMessage("hi").toHex(' '), "08 00 00 00 02 68 69");
 }
 
 void PhoneMessagesTests::readsWhatThePhoneWrites()

@@ -75,8 +75,7 @@ void PhoneClientProxy::getCursorPos(int32_t &x, int32_t &y) const
 
 void PhoneClientProxy::enter(int32_t xAbs, int32_t yAbs, uint32_t, KeyModifierMask, bool)
 {
-  moveTo(xAbs, yAbs);
-  m_link.send(enterMessage(xFraction(), yFraction()));
+  mouseMove(xAbs, yAbs);
 }
 
 bool PhoneClientProxy::leave()

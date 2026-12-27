@@ -20,12 +20,11 @@
 namespace deskflow::phone {
 
 //! Shows the pointer there; positions are fractions of the phone's screen
-QByteArray enterMessage(double x, double y);
+QByteArray moveMessage(double x, double y);
 
 //! Hides the pointer and releases every key and button
 QByteArray leaveMessage();
 
-QByteArray moveMessage(double x, double y);
 QByteArray buttonMessage(uint8_t button, bool down);
 QByteArray wheelMessage(int32_t xDelta, int32_t yDelta);
 

@@ -136,7 +136,7 @@ void PhoneClientProxyTests::movesWithinTheScreen()
   f.phone.enter(0, 400, 1, 0, false);
   f.phone.mouseMove(400, 800);
   f.phone.mouseRelativeMove(10, -1000);
-  QVERIFY(f.link.take() == (Messages{enterMessage(0, 0.5), moveMessage(1, 1), moveMessage(1, 0)}));
+  QVERIFY(f.link.take() == (Messages{moveMessage(0, 0.5), moveMessage(1, 1), moveMessage(1, 0)}));
   QCOMPARE(f.position(), std::pair(400, 0));
 
   QVERIFY(f.phone.leave());

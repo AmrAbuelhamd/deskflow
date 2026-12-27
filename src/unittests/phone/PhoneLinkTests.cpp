@@ -113,13 +113,13 @@ void PhoneLinkTests::sendsAndReceives()
   QCOMPARE(events.take(), kConnected);
   QCOMPARE(phoneFile("helper"), QByteArray(reinterpret_cast<const char *>(kHelper), kHelperSize));
 
-  link.send(enterMessage(0, 0));
+  link.send(moveMessage(0, 0));
   link.send(moveMessage(1, 1));
   link.stop();
 
   // the phone was told everything and is done by the time stop() returns
   QCOMPARE(events.take(), QStringList{"disconnected"});
-  QCOMPARE(phoneFile("told"), enterMessage(0, 0) + moveMessage(1, 1));
+  QCOMPARE(phoneFile("told"), moveMessage(0, 0) + moveMessage(1, 1));
   QCOMPARE(phoneFile("stopped"), "stopped\n");
 }
 

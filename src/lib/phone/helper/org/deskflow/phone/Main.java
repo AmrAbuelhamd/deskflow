@@ -32,15 +32,14 @@ import java.nio.charset.StandardCharsets;
  */
 public final class Main implements Screen.Listener, Clipboard.Listener {
   // from the computer
-  private static final int ENTER = 1;
+  private static final int MOVE = 1;
   private static final int LEAVE = 2;
-  private static final int MOVE = 3;
-  private static final int BUTTON = 4;
-  private static final int WHEEL = 5;
-  private static final int KEY_DOWN = 6;
-  private static final int KEY_REPEAT = 7;
-  private static final int KEY_UP = 8;
-  private static final int SET_CLIPBOARD = 9;
+  private static final int BUTTON = 3;
+  private static final int WHEEL = 4;
+  private static final int KEY_DOWN = 5;
+  private static final int KEY_REPEAT = 6;
+  private static final int KEY_UP = 7;
+  private static final int SET_CLIPBOARD = 8;
 
   // to the computer
   private static final int SCREEN_SIZE = 1;
@@ -119,25 +118,24 @@ public final class Main implements Screen.Listener, Clipboard.Listener {
   private void handle(int type, DataInputStream message, byte[] content)
       throws ReflectiveOperationException, IOException {
     switch (type) {
-      case ENTER:
-        if (!screen.isOn()) {
-          injector.click(KeyEvent.KEYCODE_WAKEUP);
-        }
-        move(message);
+      case MOVE:
+        wakeUp();
+        float x = message.readUnsignedShort() / 65535f;
+        pointer.moveTo(x, message.readUnsignedShort() / 65535f);
         break;
       case LEAVE:
         keys.releaseAll();
         pointer.hide();
-        break;
-      case MOVE:
-        move(message);
         break;
       case BUTTON:
         button(message.readUnsignedByte(), message.readBoolean());
         break;
       case WHEEL:
         float right = message.readInt() / WHEEL_CLICK;
-        pointer.scroll(right, message.readInt() / WHEEL_CLICK);
+        float up = message.readInt() / WHEEL_CLICK;
+        if (!wakeUp()) {
+          pointer.scroll(right, up);
+        }
         break;
       case KEY_DOWN:
         int key = message.readUnsignedShort();
@@ -145,7 +143,9 @@ public final class Main implements Screen.Listener, Clipboard.Listener {
         int letter = message.readInt();
         int meta = message.readInt();
         String language = new String(content, 14, content.length - 14, StandardCharsets.UTF_8);
-        keys.press(key, keyCode, letter, meta, language);
+        if (!wakeUp()) {
+          keys.press(key, keyCode, letter, meta, language);
+        }
         break;
       case KEY_REPEAT:
         keys.repeat(message.readUnsignedShort(), message.readUnsignedShort());
@@ -162,13 +162,20 @@ public final class Main implements Screen.Listener, Clipboard.Listener {
     }
   }
 
-  private void move(DataInputStream message) throws ReflectiveOperationException, IOException {
-    float x = message.readUnsignedShort() / 65535f;
-    pointer.moveTo(x, message.readUnsignedShort() / 65535f);
+  /** Turns the screen on if it's off. The click or key that does so does nothing else, as nobody could see what. */
+  private boolean wakeUp() throws ReflectiveOperationException {
+    if (screen.isOn()) {
+      return false;
+    }
+    injector.click(KeyEvent.KEYCODE_WAKEUP);
+    return true;
   }
 
   // A phone has no use for a right click, but no button for going back either
   private void button(int button, boolean down) throws ReflectiveOperationException {
+    if (down && wakeUp()) {
+      return;
+    }
     if (button == LEFT) {
       pointer.press(down);
     } else if (down && (button == RIGHT || button == BACK)) {

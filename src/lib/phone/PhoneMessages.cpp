@@ -18,9 +18,8 @@ namespace {
 
 enum class Type : uint8_t
 {
-  Enter = 1,
+  Move = 1,
   Leave,
-  Move,
   Button,
   Wheel,
   KeyDown,
@@ -57,19 +56,14 @@ QByteArray position(double x, double y)
 
 } // namespace
 
-QByteArray enterMessage(double x, double y)
+QByteArray moveMessage(double x, double y)
 {
-  return message(Type::Enter, position(x, y));
+  return message(Type::Move, position(x, y));
 }
 
 QByteArray leaveMessage()
 {
   return message(Type::Leave, {});
-}
-
-QByteArray moveMessage(double x, double y)
-{
-  return message(Type::Move, position(x, y));
 }
 
 QByteArray buttonMessage(uint8_t button, bool down)
