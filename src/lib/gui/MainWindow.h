@@ -23,6 +23,7 @@
 
 #ifdef Q_OS_MACOS
 #include "gui/OSXHelpers.h"
+#include "gui/core/CableName.h"
 #endif
 
 class QAction;
@@ -216,6 +217,9 @@ private:
 
   // Network monitoring
   NetworkMonitor *m_networkMonitor = nullptr;
+#ifdef Q_OS_MACOS
+  deskflow::gui::CableName m_cableName;
+#endif
 
   QUrl m_helpPath;
 };

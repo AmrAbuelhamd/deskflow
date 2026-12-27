@@ -7,3 +7,12 @@ create_test(
   SOURCE NetworkMonitorTests.cpp
   WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/src/lib/gui"
 )
+
+if(APPLE)
+  create_test(
+    NAME CableNameTests
+    DEPENDS gui
+    SOURCE CableNameTests.cpp
+    WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/src/lib/gui"
+  )
+endif()

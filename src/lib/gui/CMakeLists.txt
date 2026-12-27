@@ -10,6 +10,8 @@ if(APPLE)
   set (platform_sources
     OSXHelpers.h
     OSXHelpers.mm
+    core/CableName.cpp
+    core/CableName.h
   )
 endif()
 
@@ -125,3 +127,7 @@ target_link_libraries(${target}
     net
     Qt6::Widgets
 )
+
+if(APPLE)
+  target_link_libraries(${target} PRIVATE "-framework SystemConfiguration")
+endif()
