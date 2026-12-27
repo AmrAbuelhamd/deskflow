@@ -90,6 +90,7 @@ Good to know:
 
 - Nothing falls back to Wi-Fi. While the cable is out, or Deskflow isn't running on the Mac, the name leads nowhere.
 - When the Mac's address changes, Windows can take up to two minutes to use the new one.
+- If two Macs on the network run Deskflow as the server, give them names that differ in more than a number at the end.
 - The other computer doesn't need this fork for it, or a new version of it.
 
 ## Updating

@@ -41,11 +41,14 @@ QString localHostName()
 
 QList<CableAddress> cableAddresses()
 {
+  // macOS makes "bridge100" and up for its own hotspot and for virtual machines; "bridge0" joins the Thunderbolt ports
+  static const QRegularExpression sharingBridge(QStringLiteral("^bridge[1-9]"));
+
   QList<CableAddress> result;
   for (const auto &adapter : QNetworkInterface::allInterfaces()) {
     const auto flags = adapter.flags();
     if (!(flags & QNetworkInterface::IsUp) || !(flags & QNetworkInterface::IsRunning) || adapter.index() <= 0 ||
-        deskflow::net::isVirtualAdapter(adapter) ||
+        deskflow::net::isVirtualAdapter(adapter) || sharingBridge.match(adapter.name()).hasMatch() ||
         deskflow::net::adapterKind(adapter) != deskflow::net::AdapterKind::Ethernet) {
       continue;
     }
@@ -98,7 +101,7 @@ QString CableName::name() const
 QString CableName::fromHostName(const QString &hostName)
 {
   static const auto suffix = QStringLiteral("-cable");
-  static const QRegularExpression clashNumber(QStringLiteral("-([2-9]|[1-9][0-9])$"));
+  static const QRegularExpression clashNumber(QStringLiteral("-[0-9]+$"));
   const auto base = QString(hostName).remove(clashNumber);
   if (base.isEmpty())
     return {};
@@ -118,15 +121,17 @@ void CableName::announce(const QString &name, const QList<CableAddress> &address
     return;
   }
 
-  // a record can't be taken back before macOS has answered it, so then all of them start again
-  if (name != m_name || (m_isWaiting && !addresses.contains(m_records.back().address)))
+  const auto isGone = [&addresses](const Record &record) { return !addresses.contains(record.address); };
+
+  // records can only be taken back safely when macOS has answered all of them, otherwise all of them start again
+  if (name != m_name || (m_isWaiting && std::ranges::any_of(m_records, isGone)))
     close();
   m_name = name;
   m_addresses = addresses;
 
   // only what changed is replaced, so the addresses that stay can be looked up all the time
-  std::erase_if(m_records, [this](const Record &record) {
-    if (m_addresses.contains(record.address))
+  std::erase_if(m_records, [this, &isGone](const Record &record) {
+    if (!isGone(record))
       return false;
     DNSServiceRemoveRecord(m_service, record.ref, 0);
     return true;

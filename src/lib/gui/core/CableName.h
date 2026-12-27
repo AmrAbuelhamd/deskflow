@@ -78,7 +78,7 @@ public:
    * @brief The name to announce for a computer
    *
    * When another device has the Mac's own name, macOS puts a number behind it and counts it up at every clash: "MyMac",
-   * "MyMac-2", "MyMac-3". That number is left out, so that the name others use stays the same.
+   * "MyMac-2", "MyMac-3". A number is left out, so that the name others use stays the same.
    *
    * @param hostName The computer's own name without ".local", e.g. "MyMac"
    */
