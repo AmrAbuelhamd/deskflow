@@ -29,7 +29,7 @@ final class Keys {
     {KeyEvent.META_META_ON | KeyEvent.META_META_LEFT_ON, KeyEvent.KEYCODE_META_LEFT},
   };
 
-  // A keyboard's keys take a moment to get through Android, and injected ones could overtake them
+  // A keyboard's keys take a moment to get through Android, and another one's or injected ones could overtake them
   private static final int OVERTAKE_MS = 30;
 
   /** A key that's held down. */
@@ -49,7 +49,8 @@ final class Keys {
   private final Map<String, LayoutKeyboard> keyboards = new HashMap<>();
   private final SparseArray<Held> held = new SparseArray<>();
   private int modifiers; // the bits of those that are held now
-  private long lastTyped; // on a keyboard
+  private LayoutKeyboard last; // the keyboard that was last typed on
+  private long lastTyped; // and when
 
   Keys(Context context, Injector injector, Clipboard clipboard) {
     this.context = context;
@@ -88,14 +89,14 @@ final class Keys {
       if (found != null && shortcut) {
         key.keyCode = found.keyCode;
       } else if (found == null || !type(found, key)) {
-        waitForKeyboard();
+        waitForOthers(null);
         hold(0);
         clipboard.paste(new String(Character.toChars(letter)), injector);
         return;
       }
     }
     if (key.keyboard == null) {
-      waitForKeyboard();
+      waitForOthers(null);
       hold(key.meta);
       injector.key(KeyEvent.ACTION_DOWN, key.keyCode, key.meta, 0, key.downTime);
     }
@@ -147,9 +148,10 @@ final class Keys {
     }
   }
 
-  private void waitForKeyboard() {
+  /** Lets keys get through that were typed on another keyboard than the next one, which is null for an injected key. */
+  private void waitForOthers(LayoutKeyboard next) {
     long wait = lastTyped + OVERTAKE_MS - SystemClock.uptimeMillis();
-    if (wait > 0) {
+    if (next != last && wait > 0) {
       SystemClock.sleep(wait);
     }
   }
@@ -162,7 +164,9 @@ final class Keys {
         keyboard = new LayoutKeyboard(context, found.layout, keyboards.size());
         keyboards.put(found.layout, keyboard);
       }
+      waitForOthers(keyboard);
       keyboard.press(found);
+      last = keyboard;
       lastTyped = SystemClock.uptimeMillis();
       key.keyboard = keyboard;
       return true;
