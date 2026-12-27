@@ -18,6 +18,10 @@
 #include <mutex>
 #include <string>
 
+#if defined(Q_OS_UNIX)
+#include <unistd.h>
+#endif
+
 using namespace deskflow::phone;
 using namespace std::chrono_literals;
 using State = PhoneLink::State;
@@ -28,6 +32,7 @@ namespace {
 // copied, then writes down what it's told until the computer hangs up, or a file says it's unplugged
 const auto kAdb = QStringLiteral(R"sh(#!/bin/sh
 cd "$(dirname "$0")"
+[ -e /dev/fd/99 ] && echo inherited > inherited
 head -c %1 > helper
 printf '\001\000\000\000\010\000\000\001\211\000\000\003\123'
 printf '\002\000\000\000\002hi'
@@ -121,6 +126,19 @@ void PhoneLinkTests::sendsAndReceives()
   QCOMPARE(events.take(), QStringList{"disconnected"});
   QCOMPARE(phoneFile("told"), moveMessage(0, 0) + moveMessage(1, 1));
   QCOMPARE(phoneFile("stopped"), "stopped\n");
+}
+
+void PhoneLinkTests::keepsDeskflowsPortFromAdb()
+{
+#if defined(Q_OS_UNIX)
+  QCOMPARE(dup2(STDERR_FILENO, 99), 99); // as open as a socket that Deskflow listens on
+  Events events;
+  PhoneLink link(&events);
+  link.start(true);
+  QTRY_COMPARE(events.count(), 2);
+  close(99);
+  QCOMPARE(phoneFile("inherited"), "");
+#endif
 }
 
 void PhoneLinkTests::comesBackAfterTheCableWasOut()

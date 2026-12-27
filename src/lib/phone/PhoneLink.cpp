@@ -71,6 +71,10 @@ PhoneLink::PhoneLink(IEventQueue *events) : m_events(events)
   s_instance = this;
   m_retry.setSingleShot(true);
   m_pause.setSingleShot(true);
+#if defined(Q_OS_UNIX)
+  // adb leaves its server running, which would hold on to the port that Deskflow listens on
+  m_adb.setUnixProcessParameters(QProcess::UnixProcessFlag::CloseFileDescriptors);
+#endif
   connect(&m_retry, &QTimer::timeout, this, &PhoneLink::update);
   connect(&m_pause, &QTimer::timeout, this, &PhoneLink::update);
   connect(&m_adb, &QProcess::readyReadStandardOutput, this, &PhoneLink::receive);

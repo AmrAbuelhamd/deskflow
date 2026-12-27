@@ -18,6 +18,7 @@ private Q_SLOTS:
   void init();
   // Test are run in order top to bottom
   void sendsAndReceives();
+  void keepsDeskflowsPortFromAdb();
   void comesBackAfterTheCableWasOut();
   void leavesThePhoneAloneForAWhile();
   void switchesOnAndOff();
