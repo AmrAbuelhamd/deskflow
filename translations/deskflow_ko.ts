@@ -623,6 +623,14 @@ Do you want to connect to the server?
         <translation type="unfinished">사용 중인 IP: </translation>
     </message>
     <message>
+        <source>Cable-only name: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;The cable-only name always leads to this computer&apos;s network cable, never to its Wi-Fi, even when the addresses change. On the other computer, enter it in place of an address; it works for shared folders too.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Fixed address: </source>
         <translation type="unfinished"></translation>
     </message>

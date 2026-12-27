@@ -328,6 +328,9 @@ void MainWindow::connectSlots()
   connect(ui->lineEditName, &QLineEdit::editingFinished, this, &MainWindow::setHostName);
 
   connect(m_networkMonitor, &NetworkMonitor::ipAddressesChanged, this, &MainWindow::updateIpLabel);
+#ifdef Q_OS_MACOS
+  connect(&m_cableName, &CableName::nameChanged, this, &MainWindow::updateNetworkInfo);
+#endif
   ui->lblIpAddresses->setTextInteractionFlags(Qt::TextSelectableByMouse);
 }
 
@@ -441,6 +444,9 @@ void MainWindow::clearSettings()
   qDebug() << "clearing settings";
 
   m_networkMonitor->stopMonitoring();
+#ifdef Q_OS_MACOS
+  m_cableName.stop();
+#endif
 
   disconnect(&m_coreProcess, nullptr, this, nullptr);
   disconnect(&m_versionChecker, nullptr, this, nullptr);
@@ -557,6 +563,14 @@ void MainWindow::updateModeControls()
   } else {
     m_networkMonitor->stopMonitoring();
   }
+
+#ifdef Q_OS_MACOS
+  if (isServer) {
+    m_cableName.start();
+  } else {
+    m_cableName.stop();
+  }
+#endif
 
   if (isServer || isClient)
     updateModeControlLabels();
@@ -1374,17 +1388,34 @@ void MainWindow::updateIpLabel(const QList<NetworkAddress> &addresses)
     }
   }
 
+  QString cableName;
+#ifdef Q_OS_MACOS
+  if (mode == CoreMode::Server && everyAddress)
+    cableName = m_cableName.name();
+#endif
+  if (!cableName.isEmpty()) {
+    labelText.append(QStringLiteral("<br/>"));
+    labelText.append(tr("Cable-only name: %1").arg(cableName));
+    toolTipText.append(
+        tr("<p>The cable-only name always leads to this computer's network cable, never to its Wi-Fi, even when the "
+           "addresses change. On the other computer, enter it in place of an address; it works for shared folders "
+           "too.</p>")
+    );
+  }
+
   if (mode == CoreMode::Server && listensOnIpv6) {
-    // the best one fits the label; the tooltip lists them all
+    // the best one fits the label, unless the name has that place; the tooltip lists them all
     if (const auto fixed = NetworkMonitor::linkLocalAddresses(); !fixed.isEmpty()) {
-      labelText.append(QStringLiteral("<br/>"));
-      labelText.append(tr("Fixed address: "));
-      labelText.append(NetworkMonitor::describe(fixed.first()));
+      if (cableName.isEmpty()) {
+        labelText.append(QStringLiteral("<br/>"));
+        labelText.append(tr("Fixed address: "));
+        labelText.append(NetworkMonitor::describe(fixed.first()));
+      }
       toolTipText.append(
           tr("<p>A fixed address stays the same when the router hands out new addresses. "
              "Enter it on the other computer exactly as shown.</p>")
       );
-      if (fixed.count() > 1) {
+      if (fixed.count() > 1 || !cableName.isEmpty()) {
         QStringList described;
         for (const auto &address : fixed) {
           described.append(NetworkMonitor::describe(address));

@@ -6,6 +6,7 @@ A fork of [Deskflow](https://github.com/deskflow/deskflow), the free and open-so
 - **No pointer freeze after copying something big.** A large clipboard, such as a big image, is sent in the background instead of holding up the keyboard and mouse.
 - **One monitor for both computers.** For a monitor cabled to both, the computer it doesn't show stops using it, so that computer's pointer and windows don't disappear onto it. A menu item switches the monitor between the computers. See [Sharing a monitor](#sharing-a-monitor).
 - **An Android phone as one more screen.** Move the pointer onto a phone that's plugged into the server, and click, type, copy and paste there. It works over USB, with no app on the phone. See [Using an Android phone](#using-an-android-phone).
+- **A name that always leads to the cable.** With a network cable plugged in and Wi-Fi on, a Mac's name can lead to either. A Mac that's the server gets a second name that only leads to its cable, for Deskflow and for shared folders. See [Always using the cable](#always-using-the-cable).
 
 Everything else works as in Deskflow; see [Deskflow's README](https://github.com/deskflow/deskflow#readme) for setting it up.
 
@@ -74,6 +75,23 @@ How it works there:
 **Testing apps on the same phone:** `deskflow-core phone off` makes Deskflow leave the phone alone, and `deskflow-core phone on` ends that. If you forget to, it ends by itself after two hours; `deskflow-core phone off 30` makes it 30 minutes. The other computers stay connected. On a Mac, the command is in `/Applications/Deskflow.app/Contents/MacOS`.
 
 Tested with a Mac as the server, on a phone with Android 13 and in emulators with Android 14 and 17. It needs Android 10 or later. From Android 14 on, letters of other languages than English are pasted one at a time, so typing them is slower.
+
+## Always using the cable
+
+A Mac that has both a network cable and Wi-Fi answers to its name, such as `MyMac.local`, on both. Another computer that looks the name up gets either of them, so its connection may go over Wi-Fi.
+
+While Deskflow runs on the Mac as the server, the Mac also has a second name: its own with `-cable` added, such as `MyMac-cable.local`. Only the cable answers to it, and it stays the same when the router hands out new addresses, or when macOS changes `MyMac` to `MyMac-2` because another device has that name.
+
+1. Start Deskflow on the Mac. If macOS asks whether Deskflow may find devices on your local network, click **Allow**. Deskflow's window then shows the **Cable-only name**.
+2. On the other computer, enter that name in Deskflow under **Connect to**.
+3. For the Mac's shared folders, use it in place of the Mac's name too, for example `\\MyMac-cable.local\share` in Explorer. Windows keeps a password for each name, so it asks for the Mac's user name and password once more.
+
+Good to know:
+
+- Nothing falls back to Wi-Fi. While the cable is out, or Deskflow isn't running on the Mac, the name leads nowhere.
+- When the Mac's address changes, Windows can take up to two minutes to use the new one.
+- If two Macs on the network run Deskflow as the server, give them names that differ in more than a number at the end.
+- The other computer doesn't need this fork for it, or a new version of it.
 
 ## Updating
 
